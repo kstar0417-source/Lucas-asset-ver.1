@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Lucas ASSET" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#101012" id="theme-color-meta" />
@@ -58,15 +58,7 @@
     }
 
     .ios-safe-top-guard {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: var(--app-safe-top);
-      background: var(--bg-app);
-      background-color: var(--bg-app);
-      z-index: 9999;
-      pointer-events: none;
+      display: none !important;
     }
 
     .ios-safe-bottom-guard {
@@ -350,7 +342,7 @@
       padding-bottom: 18px;
     }
     .tab-scroll-body {
-      padding-bottom: calc(64px + max(10px, var(--safe-bottom)));
+      padding-bottom: 64px;
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
@@ -1565,11 +1557,12 @@
       transform: translateX(-50%);
       width: 100%;
       max-width: 430px;
-      height: auto;
+      height: auto !important;
+      min-height: 0 !important;
       z-index: 40;
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      padding: 8px 4px max(10px, var(--safe-bottom));
+      padding: 8px 4px 10px !important;
       background: var(--bg-app);
       background-color: var(--bg-app);
       backdrop-filter: none;
