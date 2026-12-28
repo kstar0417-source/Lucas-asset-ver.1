@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Lucas ASSET" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#101012" id="theme-color-meta" />
@@ -138,7 +138,11 @@
       align-items: center;
       justify-content: space-between;
       padding: calc(16px + var(--safe-top)) 20px 13px;
+      background: var(--bg-app);
       background-color: var(--bg-app);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      opacity: 1;
       border-bottom: 1px solid transparent;
     }
 
@@ -265,6 +269,21 @@
       flex: 1 1 auto;
       min-height: 0;
       overflow: hidden;
+    }
+
+    @keyframes tabSwipeFromRight {
+      from { opacity: 0.55; transform: translate3d(20px, 0, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    @keyframes tabSwipeFromLeft {
+      from { opacity: 0.55; transform: translate3d(-20px, 0, 0); }
+      to { opacity: 1; transform: translate3d(0, 0, 0); }
+    }
+    .tab-panel.swipe-from-right {
+      animation: tabSwipeFromRight 210ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .tab-panel.swipe-from-left {
+      animation: tabSwipeFromLeft 210ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     #tab-home.active,
     #tab-portion.active,
@@ -1306,9 +1325,36 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 8px;
+      flex-wrap: nowrap;
       font-size: 11px;
       color: var(--text-tertiary);
       margin-bottom: 4px;
+      white-space: nowrap;
+    }
+    .detail-sparkline-meta > span {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    @keyframes livePulseRing {
+      0% {
+        transform: scale(1);
+        opacity: 0.65;
+      }
+      100% {
+        transform: scale(2.8);
+        opacity: 0;
+      }
+    }
+    .live-pulse-ring {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: livePulseRing 1.8s ease-out infinite;
+    }
+    .live-pulse-dot {
+      filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.25));
     }
 
     .detail-sparkline-foot {
@@ -1467,7 +1513,36 @@
       border-top: 1px solid var(--border);
     }
 
+    .nav-icon-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .nav-unread-dot {
+      position: absolute;
+      top: -2px;
+      right: -4px;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #F04452;
+      border: 1.5px solid var(--bg-app);
+      box-sizing: content-box;
+      pointer-events: none;
+    }
+    .subtab-unread-dot {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #F04452;
+      margin-left: 4px;
+      vertical-align: middle;
+      pointer-events: none;
+    }
     .nav-btn {
+      position: relative;
       border: none;
       background: transparent;
       color: var(--text-tertiary);
@@ -1627,7 +1702,11 @@
       flex: 0 0 auto;
       position: relative;
       z-index: 25;
+      background: var(--bg-app);
       background-color: var(--bg-app);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      opacity: 1;
       border-bottom: 1px solid var(--border);
     }
     .media-sticky-top .filter-stack {
@@ -4647,8 +4726,8 @@
               <button type="button" class="back-home-btn" data-go-home="1" aria-label="홈으로 돌아가기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
               <div class="insight-subtab-switch" role="tablist" aria-label="시장, 뉴스 및 공시 전환">
                 <button type="button" class="insight-subtab-btn" data-ins-subtab="market" role="tab" aria-selected="false">시장</button>
-                <button type="button" class="insight-subtab-btn active" data-ins-subtab="news" role="tab" aria-selected="true">뉴스</button>
-                <button type="button" class="insight-subtab-btn" data-ins-subtab="filings" role="tab" aria-selected="false">공시</button>
+                <button type="button" class="insight-subtab-btn active" data-ins-subtab="news" role="tab" aria-selected="true">뉴스<span class="subtab-unread-dot hidden" id="subtabDotNews" aria-hidden="true"></span></button>
+                <button type="button" class="insight-subtab-btn" data-ins-subtab="filings" role="tab" aria-selected="false">공시<span class="subtab-unread-dot hidden" id="subtabDotFilings" aria-hidden="true"></span></button>
               </div>
             </div>
             <div class="media-sub" id="insightsMediaSub">해외 주요 외신 · 핵심 변동 요인</div>
@@ -4732,22 +4811,31 @@
         <span>보유종목</span>
       </button>
       <button type="button" class="nav-btn" data-tab="insights">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
-          <path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/>
+            <path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>
+          </svg>
+          <span class="nav-unread-dot hidden" id="navDotInsights" aria-hidden="true"></span>
+        </span>
         <span>인사이트</span>
       </button>
       <button type="button" class="nav-btn" data-tab="vod">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <rect width="20" height="14" x="2" y="5" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="20" height="14" x="2" y="5" rx="3"/><polygon points="10 9 15 12 10 15 10 9"/>
+          </svg>
+          <span class="nav-unread-dot hidden" id="navDotVod" aria-hidden="true"></span>
+        </span>
         <span>VOD</span>
       </button>
       <button type="button" class="nav-btn" data-tab="ideas">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z"/><path d="M9 21h6"/>
-        </svg>
+        <span class="nav-icon-wrap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2Z"/><path d="M9 21h6"/>
+          </svg>
+          <span class="nav-unread-dot hidden" id="navDotIdeas" aria-hidden="true"></span>
+        </span>
         <span>투자 제안</span>
       </button>
     </nav>
@@ -6457,14 +6545,32 @@
       function getBaselinePriceSeries(tkrUpper, curNative, prevClose, pctRef, maxX = 1) {
         const rd = tkrUpper ? REAL_DEC24_DATA[tkrUpper] : null;
         const shape = tkrUpper ? VERIFIED_SPARK_SHAPE[tkrUpper] : null;
-        const pct = (rd && typeof rd.pct === 'number')
-          ? rd.pct
-          : ((typeof pctRef === 'number' && Number.isFinite(pctRef))
-            ? pctRef
-            : (typeof VERIFIED_1D_PCT[tkrUpper] === 'number' ? VERIFIED_1D_PCT[tkrUpper] : 0));
 
-        // 1. REAL Dec 24 intraday points directly from FinanceResult / Investing / IR
-        if (rd && Array.isArray(rd.pts) && rd.pts.length >= 2) {
+        // Detect whether live price has moved away from the Dec 24 hardcoded snapshot
+        // so stale Dec 24 OHLC/intraday arrays are NEVER mixed with a new session's live price.
+        const isStaleVsLive = Boolean(
+          rd && curNative > 0 && rd.close > 0 &&
+          Math.abs(curNative - rd.close) > Math.max(rd.close * 0.002, 0.01)
+        );
+        const useRd = Boolean(rd && !isStaleVsLive);
+
+        const effPrev = (prevClose > 0)
+          ? prevClose
+          : ((rd && rd.prevClose > 0)
+            ? rd.prevClose
+            : (curNative > 0 ? curNative / (1 + ((typeof pctRef === 'number' && Number.isFinite(pctRef)) ? pctRef : 0) / 100) : 100));
+        const effCur = (curNative > 0)
+          ? curNative
+          : ((useRd && rd.close > 0) ? rd.close : effPrev);
+
+        const pct = (effPrev > 0 && effCur > 0)
+          ? (((effCur - effPrev) / effPrev) * 100)
+          : ((useRd && typeof rd.pct === 'number')
+            ? rd.pct
+            : ((typeof pctRef === 'number' && Number.isFinite(pctRef)) ? pctRef : 0));
+
+        // 1. REAL Dec 24 intraday points ONLY when still matching Dec 24 close (never mix across dates)
+        if (useRd && Array.isArray(rd.pts) && rd.pts.length >= 2) {
           const ptsXY = rd.pts.map((y, i) => ({
             x: (i / (rd.pts.length - 1)) * maxX,
             y: Number(y)
@@ -6472,28 +6578,19 @@
           const ys = ptsXY.map(p => p.y);
           return {
             ptsXY,
-            prevClose: rd.prevClose,
-            high: rd.high > 0 ? rd.high : Math.max.apply(null, ys),
-            low: rd.low > 0 ? rd.low : Math.min.apply(null, ys),
-            pct: rd.pct
+            prevClose: effPrev,
+            high: Math.max.apply(null, ys),
+            low: Math.min.apply(null, ys),
+            pct
           };
         }
-
-        const effPrev = (prevClose > 0)
-          ? prevClose
-          : ((rd && rd.prevClose > 0)
-            ? rd.prevClose
-            : (curNative > 0 ? curNative / (1 + pct / 100) : 100));
-        const effCur = (curNative > 0)
-          ? curNative
-          : ((rd && rd.close > 0) ? rd.close : (effPrev * (1 + pct / 100)));
 
         if (!shape || shape.length < 2) {
           return {
             ptsXY: [{ x: 0, y: effPrev }, { x: maxX, y: effCur }],
             prevClose: effPrev,
-            high: (rd && rd.high > 0) ? rd.high : Math.max(effPrev, effCur),
-            low: (rd && rd.low > 0) ? rd.low : Math.min(effPrev, effCur),
+            high: Math.max(effPrev, effCur),
+            low: Math.min(effPrev, effCur),
             pct
           };
         }
@@ -6503,7 +6600,7 @@
         const sSpan = (sMax - sMin) || 1;
 
         let hi, lo;
-        if (rd && rd.high > 0 && rd.low > 0) {
+        if (useRd && rd.high > 0 && rd.low > 0) {
           hi = rd.high;
           lo = rd.low;
         } else if (tkrUpper === 'SGOV') {
@@ -6512,12 +6609,12 @@
           lo = Math.min(effPrev, effCur) - pad * 0.10;
         } else if (pct >= 0.6) {
           const diff = Math.max(effCur - effPrev, effPrev * 0.006);
-          lo = effPrev + diff * 0.25;
-          hi = effCur + diff * 0.35;
+          lo = effPrev + diff * 0.08;
+          hi = effCur + diff * 0.25;
         } else if (pct <= -0.6) {
           const diff = Math.max(effPrev - effCur, effPrev * 0.006);
-          hi = effPrev - diff * 0.25;
-          lo = Math.max(effPrev * 0.05, effCur - diff * 0.35);
+          hi = effPrev - diff * 0.08;
+          lo = Math.max(effPrev * 0.05, effCur - diff * 0.25);
         } else {
           const baseHigh = Math.max(effCur, effPrev);
           const baseLow = Math.min(effCur, effPrev);
@@ -6532,12 +6629,13 @@
         }));
         ptsXY[ptsXY.length - 1].y = effCur;
 
+        // ALWAYS compute high/low from the exact plotted points (including final current price)
         const ys = ptsXY.map(p => p.y);
         return {
           ptsXY,
           prevClose: effPrev,
-          high: (rd && rd.high > 0) ? rd.high : Math.max.apply(null, ys),
-          low: (rd && rd.low > 0) ? rd.low : Math.min.apply(null, ys),
+          high: Math.max.apply(null, ys),
+          low: Math.min.apply(null, ys),
           pct
         };
       }
@@ -6600,6 +6698,72 @@
         } catch (e) {
           return { dateStr: '', minutes: 960, fraction: 16 / 24 };
         }
+      }
+
+      function getMarketSessionProgress(assetClass, ticker) {
+        const tkr = String(ticker || '').toUpperCase();
+        const isCrypto = assetClass === '크립토' || tkr === 'BTC' || tkr === 'ETH';
+        if (isCrypto) {
+          const kst = getKstDayProgress();
+          return {
+            isLive: true,
+            fraction: kst.fraction,
+            liveLabel: '당일 흐름 (00:00~24:00 KST)',
+            closedLabel: '당일 흐름 (00:00~24:00 KST)'
+          };
+        }
+        const isKR = assetClass === '국내주식' || /^\d{6}$/.test(tkr) || tkr.endsWith('.KS') || tkr.endsWith('.KQ');
+        if (isKR) {
+          try {
+            const fmt = new Intl.DateTimeFormat('en-US', {
+              timeZone: 'Asia/Seoul',
+              weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+            });
+            const parts = {};
+            fmt.formatToParts(new Date()).forEach(p => { if (p.type !== 'literal') parts[p.type] = p.value; });
+            const isWeekday = !['Sat', 'Sun'].includes(parts.weekday);
+            const mins = (Number(parts.hour) % 24) * 60 + (Number(parts.minute) || 0);
+            if (isWeekday && mins >= 540 && mins < 930) { // 09:00~15:30 KST
+              return {
+                isLive: true,
+                fraction: Math.max(0.04, Math.min(0.99, (mins - 540) / 390)),
+                liveLabel: '실시간 장중 (09:00~15:30 KST)',
+                closedLabel: '최근 본장 흐름'
+              };
+            }
+          } catch (e) {}
+          return {
+            isLive: false,
+            fraction: 1,
+            liveLabel: '실시간 장중 (09:00~15:30 KST)',
+            closedLabel: '최근 본장 흐름'
+          };
+        }
+        // US Regular Session: Mon-Fri 09:30~16:00 ET (570~960 min)
+        try {
+          const fmt = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'America/New_York',
+            weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false
+          });
+          const parts = {};
+          fmt.formatToParts(new Date()).forEach(p => { if (p.type !== 'literal') parts[p.type] = p.value; });
+          const isWeekday = !['Sat', 'Sun'].includes(parts.weekday);
+          const mins = (Number(parts.hour) % 24) * 60 + (Number(parts.minute) || 0);
+          if (isWeekday && mins >= 570 && mins < 960) {
+            return {
+              isLive: true,
+              fraction: Math.max(0.04, Math.min(0.99, (mins - 570) / 390)),
+              liveLabel: '실시간 장중 (09:30~16:00 ET)',
+              closedLabel: '최근 본장 흐름'
+            };
+          }
+        } catch (e) {}
+        return {
+          isLive: false,
+          fraction: 1,
+          liveLabel: '실시간 장중 (09:30~16:00 ET)',
+          closedLabel: '최근 본장 흐름'
+        };
       }
 
       function buildSparklineSvg(points, isUp, isLarge = false, prevClose = 0, hasLivePct = true, gradKey = 'list', fallbackTicker = '') {
@@ -7929,6 +8093,8 @@
             filingFilter = '전체';
             activeInsightSubtab = target;
             renderInsights();
+            if (target === 'news') markFeedSeen('news');
+            else if (target === 'filings') markFeedSeen('filings');
             const isb = document.getElementById('insightScrollBody');
             if (isb) isb.scrollTop = 0;
           };
@@ -8833,16 +8999,16 @@
         const sid = extractSheetId(state.sheetCsvUrl);
         if (!sid) return;
         try {
-          const insUrl = `https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('인사이트')}`;
+          const insUrl = `https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('인사이트')}&_t=${Date.now()}`;
           const ctrl = new AbortController();
-          const t = setTimeout(() => ctrl.abort(), 4500);
-          const res = await fetch(insUrl, { signal: ctrl.signal });
+          const t = setTimeout(() => ctrl.abort(), 5000);
+          const res = await fetch(insUrl, { signal: ctrl.signal, cache: 'no-store' });
           clearTimeout(t);
           if (res.ok) {
             const text = await res.text();
             const rows = typeof parseCsvRows === 'function' ? parseCsvRows(text) : [];
             if (rows.length > 1) {
-              const parsed = rows.slice(1).filter(r => r[5] && r[6]).map((r, i) => ({
+              const parsed = rows.slice(1).filter(r => r[5]).map((r, i) => ({
                 id: 'sheet-ins-' + i,
                 ticker: (r[0] || '').trim(),
                 name: (r[1] || r[0] || '').trim(),
@@ -8853,10 +9019,30 @@
                 summary: (r[6] || '').trim(),
                 source: (r[7] || 'Foreign Media').trim(),
                 url: (r[8] || '#').trim()
-              })).filter(x => x.headline && x.url.startsWith('https://'));
+              })).filter(x => x.headline && /^https?:\/\//i.test(x.url));
               if (parsed.length > 0) {
-                insightsData = parsed;
+                const seenIns = new Set();
+                const mergedIns = [];
+                parsed.concat(VERIFIED_INSIGHTS).forEach(it => {
+                  const key = String(it.headline || '').trim().toLowerCase();
+                  if (!key || seenIns.has(key)) return;
+                  seenIns.add(key);
+                  mergedIns.push(it);
+                });
+                insightsData = mergedIns;
                 renderInsights();
+                if (state.activeTab === 'insights' && activeInsightSubtab === 'news') {
+                  markFeedSeen('news');
+                } else {
+                  updateUnreadDots();
+                }
+                if (typeof currentDetailHoldingId === 'string' && currentDetailHoldingId) {
+                  const openEl = document.getElementById('holdingDetailModal');
+                  if (openEl && openEl.classList.contains('open')) {
+                    const dh = state.holdings.find(x => x.id === currentDetailHoldingId);
+                    if (dh && typeof renderDetailRelatedNews === 'function') renderDetailRelatedNews(dh);
+                  }
+                }
               }
             }
           }
@@ -8907,7 +9093,14 @@
                 sheetProposals = props;
                 changed = true;
               }
-              if (changed) renderIdeas();
+              if (changed) {
+                renderIdeas();
+                if (state.activeTab === 'ideas') {
+                  markFeedSeen('ideas');
+                } else {
+                  updateUnreadDots();
+                }
+              }
             }
           }
         } catch (e) {}
@@ -8970,6 +9163,88 @@
         } catch (e) {}
       }
 
+      // Unread red-dot badges for 인사이트(뉴스·공시), VOD, 투자 제안
+      const UNREAD_KEY_MAP = {
+        news: 'lastSeenFeed_news_v1',
+        filings: 'lastSeenFeed_filings_v1',
+        vod: 'lastSeenFeed_vod_v1',
+        ideas: 'lastSeenFeed_ideas_v1'
+      };
+
+      function getFeedSignature(feedKey) {
+        const sortByDateDesc = (arr) => (Array.isArray(arr) ? arr.slice() : [])
+          .sort((a, b) => parseSortableDateNum(b && b.date) - parseSortableDateNum(a && a.date));
+        if (feedKey === 'news') {
+          const sorted = sortByDateDesc(insightsData);
+          if (!sorted.length) return '';
+          const t = sorted[0];
+          return `${t.date || ''}|${t.headline || ''}|${t.url || ''}`;
+        }
+        if (feedKey === 'filings') {
+          const sorted = sortByDateDesc(filingsData);
+          if (!sorted.length) return '';
+          const t = sorted[0];
+          return `${t.date || ''}|${t.title || ''}|${t.url || ''}`;
+        }
+        if (feedKey === 'vod') {
+          const sorted = sortByDateDesc(vodsData);
+          if (!sorted.length) return '';
+          const t = sorted[0];
+          return `${t.date || ''}|${t.id || ''}|${t.title || ''}`;
+        }
+        if (feedKey === 'ideas') {
+          const combined = (Array.isArray(sheetProposals) ? sheetProposals : []).concat(
+            typeof BUILTIN_STOCK_COMMENTS !== 'undefined' && Array.isArray(BUILTIN_STOCK_COMMENTS) ? BUILTIN_STOCK_COMMENTS : []
+          );
+          const sorted = sortByDateDesc(combined);
+          if (!sorted.length) return '';
+          const t = sorted[0];
+          return `${t.date || ''}|${t.category || ''}|${t.title || ''}`;
+        }
+        return '';
+      }
+
+      function markFeedSeen(feedKey) {
+        const lsKey = UNREAD_KEY_MAP[feedKey];
+        if (!lsKey) return;
+        const sig = getFeedSignature(feedKey);
+        if (!sig) return;
+        try { localStorage.setItem(lsKey, sig); } catch (e) {}
+        updateUnreadDots();
+      }
+
+      function isFeedUnread(feedKey) {
+        const lsKey = UNREAD_KEY_MAP[feedKey];
+        if (!lsKey) return false;
+        const sig = getFeedSignature(feedKey);
+        if (!sig) return false;
+        let seen = null;
+        try { seen = localStorage.getItem(lsKey); } catch (e) {}
+        if (seen === null) {
+          // Initialize baseline on very first run so existing default items don't show spurious dots
+          try { localStorage.setItem(lsKey, sig); } catch (e) {}
+          return false;
+        }
+        return seen !== sig;
+      }
+
+      function updateUnreadDots() {
+        const newsUnread = isFeedUnread('news');
+        const filingsUnread = isFeedUnread('filings');
+        const vodUnread = isFeedUnread('vod');
+        const ideasUnread = isFeedUnread('ideas');
+
+        const setDot = (id, show) => {
+          const el = document.getElementById(id);
+          if (el) el.classList.toggle('hidden', !show);
+        };
+        setDot('subtabDotNews', newsUnread);
+        setDot('subtabDotFilings', filingsUnread);
+        setDot('navDotInsights', newsUnread || filingsUnread);
+        setDot('navDotVod', vodUnread);
+        setDot('navDotIdeas', ideasUnread);
+      }
+
       function switchTab(tabId) {
         state.activeTab = tabId;
         if (tabId === 'home') {
@@ -8994,12 +9269,20 @@
           const hBack = document.getElementById('holdingsHeaderBackBtn');
           if (hBack) hBack.classList.toggle('hidden', tabId !== 'holdings');
         }
-        if (tabId === 'insights') renderInsights();
+        if (tabId === 'insights') {
+          renderInsights();
+          if (activeInsightSubtab === 'news') markFeedSeen('news');
+          else if (activeInsightSubtab === 'filings') markFeedSeen('filings');
+        }
         if (tabId === 'vod') {
           vodFilter = '전체';
           renderVods();
+          markFeedSeen('vod');
         }
-        if (tabId === 'ideas') renderIdeas();
+        if (tabId === 'ideas') {
+          renderIdeas();
+          markFeedSeen('ideas');
+        }
         if (tabId === 'portion') {
           requestAnimationFrame(() => {
             requestAnimationFrame(() => {
@@ -9044,6 +9327,8 @@
           const fb = document.getElementById('filingDetailBody');
           if (fb) fb.scrollTop = 0;
         } else if (id === 'holdingDetailModal') {
+          if (typeof stopDetailLiveTimer === 'function') stopDetailLiveTimer();
+          currentDetailHoldingId = null;
           const pe = document.getElementById('detailPaneEval');
           const pi = document.getElementById('detailPaneInfo');
           const pv = document.getElementById('detailPaneVal');
@@ -9263,7 +9548,7 @@
               if (sym) {
                 const yRange = rangeKey === '1w' ? '5d' : (rangeKey === '3m' ? '3mo' : '1y');
                 const yInt = rangeKey === '1w' ? '30m' : '1d';
-                const direct = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${yRange}&interval=${yInt}`;
+                const direct = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${yRange}&interval=${yInt}&_t=${Date.now()}`;
                 const candidates = [
                   `https://corsproxy.io/?url=${encodeURIComponent(direct)}`,
                   `https://api.allorigins.win/raw?url=${encodeURIComponent(direct)}`,
@@ -9331,11 +9616,11 @@
 
       function buildDetailChartSvg(seriesPts, opts) {
         const W = 340;
-        const H = 166;
-        const padTop = 30;
-        const padBot = 30;
-        const padLeft = 2;
-        const padRight = 2;
+        const H = 186;
+        const padTop = 32;
+        const padBot = 42;
+        const padLeft = 4;
+        const padRight = 10;
         const plotW = W - padLeft - padRight;
         const plotH = H - padTop - padBot;
 
@@ -9374,18 +9659,18 @@
         const toX = (nx) => padLeft + Math.max(0, Math.min(1, nx)) * plotW;
         const toY = (val) => padTop + (1 - (val - yMin) / ySpan) * plotH;
 
-        // Locate peak and trough indices in seriesPts
-        let hiIdx = 0, loIdx = 0;
-        for (let i = 1; i < cleanPts.length; i++) {
-          if (cleanPts[i].y > cleanPts[hiIdx].y) hiIdx = i;
-          if (cleanPts[i].y < cleanPts[loIdx].y) loIdx = i;
-        }
-        const hiX = toX(cleanPts[hiIdx].x);
-        const hiY = toY(highVal);
-        const loX = toX(cleanPts[loIdx].x);
-        const loY = toY(lowVal);
-
         const coords = cleanPts.map(p => [toX(p.x), toY(p.y)]);
+
+        // Locate peak and trough strictly from final rendered coords (including end point)
+        let hiIdx = 0, loIdx = 0;
+        for (let i = 1; i < coords.length; i++) {
+          if (coords[i][1] < coords[hiIdx][1]) hiIdx = i;
+          if (coords[i][1] > coords[loIdx][1]) loIdx = i;
+        }
+        const hiX = coords[hiIdx][0];
+        const hiY = coords[hiIdx][1];
+        const loX = coords[loIdx][0];
+        const loY = coords[loIdx][1];
         const dLine = coords.map((c, i) => (i === 0 ? 'M' : 'L') + c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join(' ');
         const startX = coords[0][0];
         const endX = coords[coords.length - 1][0];
@@ -9424,17 +9709,25 @@
         const loCol = hasRef ? (lowVal >= refVal ? UP_COLOR : DOWN_COLOR) : (isUp ? UP_COLOR : DOWN_COLOR);
         const liveCol = hasRef ? (lastVal >= refVal ? UP_COLOR : DOWN_COLOR) : (isUp ? UP_COLOR : DOWN_COLOR);
 
-        const anchorFor = (x) => x < 64 ? 'start' : (x > W - 64 ? 'end' : 'middle');
-        const clampLabelX = (x) => x < 64 ? Math.max(2, x - 4) : (x > W - 64 ? Math.min(W - 2, x + 4) : x);
+        const anchorFor = (x) => x < 62 ? 'start' : (x > W - 62 ? 'end' : 'middle');
+        const clampLabelX = (x) => x < 62 ? Math.max(2, x - 2) : (x > W - 62 ? Math.min(W - 2, x + 2) : x);
 
         const hiText = '최고 ' + escapeHtml(formatPriceInDisplayCurrency(highVal, nativeCur));
         const loText = '최저 ' + escapeHtml(formatPriceInDisplayCurrency(lowVal, nativeCur));
 
-        const hiLabelY = Math.max(12, hiY - 9);
-        const loLabelY = Math.min(H - 6, loY + 17);
+        const hiIsEnd = showLiveDot && (hiIdx === coords.length - 1 || Math.hypot(hiX - endX, hiY - endY) <= 12);
+        const loIsEnd = showLiveDot && (loIdx === coords.length - 1 || Math.hypot(loX - endX, loY - endY) <= 12);
+        const hiLabelY = hiY - (hiIsEnd ? 14 : 12);
+        const loLabelY = loY + (loIsEnd ? 22 : 20);
+
+        const showHiDot = !showLiveDot || Math.hypot(hiX - endX, hiY - endY) > 16;
+        const showLoDot = !showLiveDot || Math.hypot(loX - endX, loY - endY) > 16;
 
         const liveDot = showLiveDot
-          ? `<circle cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="3.4" fill="${liveCol}" stroke="var(--bg-elevated, var(--bg-surface))" stroke-width="1.5"/>`
+          ? `<g class="live-pulse-group" aria-hidden="true">
+               <circle class="live-pulse-ring" cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="4" fill="${liveCol}"/>
+               <circle class="live-pulse-dot" cx="${endX.toFixed(1)}" cy="${endY.toFixed(1)}" r="4" fill="${liveCol}"/>
+             </g>`
           : '';
 
         return `
@@ -9465,11 +9758,11 @@
               <path d="${dArea}" fill="url(#${gradDownId})"/>
               <path d="${dLine}" fill="none" stroke="${DOWN_COLOR}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
             </g>
+            ${showHiDot ? `<circle cx="${hiX.toFixed(1)}" cy="${hiY.toFixed(1)}" r="2.3" fill="${hiCol}"/>` : ''}
+            ${showLoDot ? `<circle cx="${loX.toFixed(1)}" cy="${loY.toFixed(1)}" r="2.3" fill="${loCol}"/>` : ''}
             ${liveDot}
-            <circle cx="${hiX.toFixed(1)}" cy="${hiY.toFixed(1)}" r="2.4" fill="${hiCol}"/>
-            <text x="${clampLabelX(hiX).toFixed(1)}" y="${hiLabelY.toFixed(1)}" text-anchor="${anchorFor(hiX)}" fill="${hiCol}" font-size="11" font-weight="600" font-family="inherit">${hiText}</text>
-            <circle cx="${loX.toFixed(1)}" cy="${loY.toFixed(1)}" r="2.4" fill="${loCol}"/>
-            <text x="${clampLabelX(loX).toFixed(1)}" y="${loLabelY.toFixed(1)}" text-anchor="${anchorFor(loX)}" fill="${loCol}" font-size="11" font-weight="600" font-family="inherit">${loText}</text>
+            <text x="${clampLabelX(hiX).toFixed(1)}" y="${hiLabelY.toFixed(1)}" text-anchor="${anchorFor(hiX)}" fill="${hiCol}" font-size="11" font-weight="500" font-family="inherit">${hiText}</text>
+            <text x="${clampLabelX(loX).toFixed(1)}" y="${loLabelY.toFixed(1)}" text-anchor="${anchorFor(loX)}" fill="${loCol}" font-size="11" font-weight="500" font-family="inherit">${loText}</text>
             <g class="detail-scrub-layer" style="display:none;pointer-events:none;">
               <line class="detail-scrub-line" x1="0" y1="30" x2="0" y2="${H - 4}" stroke="var(--scrub-line-color)" stroke-width="1"/>
               <circle class="detail-scrub-dot" cx="0" cy="0" r="3.2" fill="${UP_COLOR}" stroke="var(--bg-elevated, var(--bg-surface))" stroke-width="1.4"/>
@@ -9497,39 +9790,50 @@
         let showLiveDot = false;
         let isLoading = false;
 
+        let noReal1dData = false;
         if (rangeKey === '1d') {
           const realSpark = state.sparklineMap[h.id];
-          const prevC = state.prevCloseMap[h.id] || 0;
-          const vhl = VERIFIED_HIGH_LOW[tkrUpper];
+          const prevC = Number(state.prevCloseMap && state.prevCloseMap[h.id]) || 0;
+          const metaHi = Number(state.dayHighMap && state.dayHighMap[h.id]) || 0;
+          const metaLo = Number(state.dayLowMap && state.dayLowMap[h.id]) || 0;
           pctRef = (typeof state.dayChangeMap[h.id] === 'number' && Number.isFinite(state.dayChangeMap[h.id]))
             ? state.dayChangeMap[h.id]
-            : (typeof VERIFIED_1D_PCT[tkrUpper] === 'number' ? VERIFIED_1D_PCT[tkrUpper] : 0);
-          effPrevC = prevC > 0
-            ? prevC
-            : (vhl && vhl.prevClose > 0 ? vhl.prevClose : (curNative > 0 ? curNative / (1 + (pctRef / 100)) : 0));
+            : 0;
+          effPrevC = prevC > 0 ? prevC : 0;
 
+          const sess = getMarketSessionProgress(h.assetClass, tkrUpper);
+          const sessionMaxX = sess.isLive ? sess.fraction : 1;
           const hasRealSpark = Array.isArray(realSpark) && realSpark.length >= 2;
           if (hasRealSpark) {
             const isXY = typeof realSpark[0] === 'object' && realSpark[0] !== null && typeof realSpark[0].x === 'number';
             ptsXY = isXY
               ? realSpark.map(p => ({ x: p.x, y: p.y }))
-              : realSpark.map((y, i) => ({ x: i / (realSpark.length - 1), y }));
+              : realSpark.map((y, i) => ({ x: (i / (realSpark.length - 1)) * sessionMaxX, y }));
             const ys = ptsXY.map(p => p.y);
-            maxP = Math.max.apply(null, ys);
-            minP = Math.min.apply(null, ys);
+            const cMax = Math.max.apply(null, ys);
+            const cMin = Math.min.apply(null, ys);
+            maxP = metaHi > 0 ? Math.max(metaHi, cMax) : cMax;
+            minP = metaLo > 0 ? Math.min(metaLo, cMin) : cMin;
+            showLiveDot = true;
           } else {
-            const maxX = isCryptoKst ? getKstDayProgress().fraction : 1;
-            const bs = getBaselinePriceSeries(tkrUpper, curNative, effPrevC, pctRef, maxX);
-            ptsXY = bs.ptsXY;
-            effPrevC = bs.prevClose;
-            maxP = bs.high;
-            minP = bs.low;
+            // Honest UI: NEVER synthesize fake intraday curves or fake high/low numbers
+            noReal1dData = true;
+            ptsXY = [];
+            maxP = metaHi > 0 ? metaHi : 0;
+            minP = metaLo > 0 ? metaLo : 0;
+            showLiveDot = false;
           }
-                    showLiveDot = isCryptoKst;
           intervalBadge = h.assetClass === '크립토' ? '15분봉' : '5분봉';
-          lbl = h.assetClass === '크립토'
-            ? '당일 흐름 (00:00~24:00 KST)'
-            : (state.sessionLabelMap[h.id] ? escapeHtml(state.sessionLabelMap[h.id]) : '최근 본장 흐름');
+          if (noReal1dData) {
+            lbl = '실시간 응답 대기';
+          } else if (h.assetClass === '크립토') {
+            lbl = '실시간 24시간';
+          } else if (sess.isLive) {
+            lbl = '실시간 장중';
+          } else {
+            const rawSessLbl = state.sessionLabelMap[h.id] ? String(state.sessionLabelMap[h.id]) : '';
+            lbl = (rawSessLbl === '프리장' || rawSessLbl === '애프터') ? rawSessLbl : '최근 본장 흐름';
+          }
         } else {
           const data = cached ? cached.data : buildFallbackRangeSeries(h, rangeKey);
           ptsXY = data.points || [];
@@ -9548,16 +9852,21 @@
           isLoading = !cached;
         }
 
+        // Single source of truth across ALL holdings: derive amount, pct, and color strictly from curNative & effPrevC
+        const hasValidPair = (rangeKey === '1d' && effPrevC > 0 && curNative > 0);
+        const diffNative = hasValidPair ? (curNative - effPrevC) : 0;
+        if (hasValidPair) {
+          pctRef = (diffNative / effPrevC) * 100;
+        }
         const pctStr = (Math.abs(pctRef) > 0 && Math.abs(pctRef) < 0.1)
           ? ((pctRef > 0 ? '+' : '') + pctRef.toFixed(2) + '%')
           : formatPct(pctRef, true);
-        const pctCol = pctRef >= 0 ? '#F04452' : '#3182F6';
+        const pctCol = (hasValidPair ? diffNative : pctRef) >= 0 ? '#F04452' : '#3182F6';
         const refLabelMap = { '1d': '전일 종가', '1w': '1주 전 종가', '3m': '3달 전 종가', '1y': '1년 전 종가' };
         const refStatLabel = refLabelMap[rangeKey] || '기준가';
         const deltaLabelMap = { '1d': '전일 대비', '1w': '1주 전 대비', '3m': '3달 전 대비', '1y': '1년 전 대비' };
         const deltaPrefix = deltaLabelMap[rangeKey] || '기간 대비';
-        const diffNative = (effPrevC > 0 && curNative > 0) ? (curNative - effPrevC) : 0;
-        const diffText = (effPrevC > 0 && curNative > 0)
+        const diffText = hasValidPair
           ? ((diffNative >= 0 ? '+' : '-') + formatPriceInDisplayCurrency(Math.abs(diffNative), h.currency) + ' ')
           : '';
 
@@ -9573,19 +9882,24 @@
         spkWrap.innerHTML = `
           <div class="detail-sparkline-meta num" style="margin-bottom:4px;">
             <span>${lbl}${intervalBadge ? `<span class="candle-badge">${intervalBadge}</span>` : ''}</span>
-            <span style="font-weight:700;color:${pctCol};">${deltaPrefix} ${diffText}(${pctStr})</span>
+            <span style="font-weight:700;color:${pctCol};">${rangeKey === '1d' && hasValidPair ? `${diffText}(${pctStr})` : `${deltaPrefix} (${pctStr})`}</span>
           </div>
           <div class="detail-chart-canvas" id="detailChartCanvas">
-            ${buildDetailChartSvg(ptsXY, {
-              id: h.id + '-' + rangeKey,
-              isUp: pctRef >= 0,
-              prevClose: effPrevC,
-              highVal: maxP,
-              lowVal: minP,
-              nativeCurrency: h.currency,
-              avgPrice: Number(h.avgPrice) || 0,
-              showLiveDot
-            })}
+            ${noReal1dData
+              ? `<div style="height:186px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-radius:12px;background:rgba(139,149,161,0.06);color:var(--text-tertiary);font-size:12.5px;text-align:center;padding:0 16px;">
+                   <span style="color:var(--text-secondary);font-weight:600;">실시간 ${h.assetClass === '크립토' ? '15분봉' : '5분봉'} 연결 중</span>
+                   <span style="font-size:11px;">외부 시세 응답 대기 중입니다</span>
+                 </div>`
+              : buildDetailChartSvg(ptsXY, {
+                  id: h.id + '-' + rangeKey,
+                  isUp: pctRef >= 0,
+                  prevClose: effPrevC,
+                  highVal: maxP,
+                  lowVal: minP,
+                  nativeCurrency: h.currency,
+                  avgPrice: Number(h.avgPrice) || 0,
+                  showLiveDot
+                })}
             <div class="detail-scrub-tooltip num" id="detailScrubTooltip" aria-hidden="true">
               <div class="detail-scrub-time" id="detailScrubTime"></div>
               <div class="detail-scrub-price" id="detailScrubPrice"></div>
@@ -9595,15 +9909,15 @@
           <div class="detail-stat-grid num">
             <div class="detail-stat-pill">
               <div class="detail-stat-label">${refStatLabel}</div>
-              <div class="detail-stat-val">${effPrevC > 0 ? escapeHtml(formatPriceInDisplayCurrency(effPrevC, h.currency)) : '—'}</div>
+              <div class="detail-stat-val">${effPrevC > 0 ? escapeHtml(formatPriceInDisplayCurrency(effPrevC, h.currency)) : '-'}</div>
             </div>
             <div class="detail-stat-pill">
               <div class="detail-stat-label">고가</div>
-              <div class="detail-stat-val">${maxP > 0 ? escapeHtml(formatPriceInDisplayCurrency(maxP, h.currency)) : '—'}</div>
+              <div class="detail-stat-val">${maxP > 0 ? escapeHtml(formatPriceInDisplayCurrency(maxP, h.currency)) : '-'}</div>
             </div>
             <div class="detail-stat-pill">
               <div class="detail-stat-label">저가</div>
-              <div class="detail-stat-val">${minP > 0 ? escapeHtml(formatPriceInDisplayCurrency(minP, h.currency)) : '—'}</div>
+              <div class="detail-stat-val">${minP > 0 ? escapeHtml(formatPriceInDisplayCurrency(minP, h.currency)) : '-'}</div>
             </div>
           </div>
         `;
@@ -9663,7 +9977,7 @@
         };
 
         if (canvasEl && svgEl && scrubLayer && tipEl && cleanScrubPts.length >= 2) {
-          const W = 340, H = 166, padTop = 30, padBot = 30, padLeft = 2, padRight = 2;
+          const W = 340, H = 172, padTop = 30, padBot = 34, padLeft = 2, padRight = 2;
           const plotW = W - padLeft - padRight;
           const plotH = H - padTop - padBot;
           const ysAll = cleanScrubPts.map(p => p.y);
@@ -10535,49 +10849,152 @@
           };
         }
 
-        // Ticker-matched foreign news cards from insightsData (including Google Sheet rows)
-        const newsWrap = document.getElementById('detailNewsWrap');
-        if (newsWrap) {
-          const aliasMap = { HYPE: ['HYPE', 'PURR'], PURR: ['PURR', 'HYPE'], VLD: ['VLD', 'VELO'], VELO: ['VELO', 'VLD'], '466810': ['466810', '464920'], '464920': ['464920', '466810'] };
-          const matchKeys = aliasMap[tkrUpper] || [tkrUpper];
-          const matched = (Array.isArray(insightsData) ? insightsData : []).filter(item =>
-            matchKeys.includes(String(item.ticker || '').toUpperCase())
-          );
-          if (matched.length > 0) {
-            newsWrap.innerHTML = `<div class="detail-news-list">${matched.map(item => {
-              const sCls = item.sentiment === '호재' ? 'bull' : (item.sentiment === '악재' ? 'bear' : 'neutral');
-              return `
-                <article class="detail-news-card">
-                  <div class="insight-meta">
-                    <span class="insight-date num">${escapeHtml(item.date)}</span>
-                    <span class="sentiment-pill ${sCls}">${escapeHtml(item.sentiment)}</span>
-                  </div>
-                  <div class="insight-headline" style="font-size:13.5px;">${escapeHtml(item.headline)}</div>
-                  <div class="insight-body" style="font-size:12px;">${escapeHtml(item.summary)}</div>
-                  <div class="insight-foot" style="padding-top:6px;">
-                    <span class="insight-source">${escapeHtml(item.source)}</span>
-                    <a class="insight-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>
-                  </div>
-                </article>
-              `;
-            }).join('')}</div>`;
+        currentDetailHoldingId = h.id;
+        renderDetailRelatedNews(h);
+        openModal('holdingDetailModal');
+        startDetailLiveTimer(h.id);
+        if (typeof fetchMediaSheetTabs === 'function' && !insightsData.some(x => String(x.id || '').startsWith('sheet-ins-'))) {
+          updateUnreadDots();
+        fetchMediaSheetTabs();
+        }
+      }
+
+      let currentDetailHoldingId = null;
+      let detailLiveTimer = null;
+
+      function stopDetailLiveTimer() {
+        if (detailLiveTimer) {
+          clearInterval(detailLiveTimer);
+          detailLiveTimer = null;
+        }
+      }
+
+      async function refreshDetailLiveChart(holdingId) {
+        if (!holdingId) return;
+        const openEl = document.getElementById('holdingDetailModal');
+        if (!openEl || !openEl.classList.contains('open')) { stopDetailLiveTimer(); return; }
+        const h = state.holdings.find(x => x.id === holdingId);
+        if (!h || h.assetClass === '현금' || h.assetClass === '금(현물)') return;
+        const tkrUpper = String(h.ticker || '').toUpperCase();
+        try {
+          if (h.assetClass === '크립토') {
+            const c = await fetchUpbitCryptoCandles(tkrUpper);
+            const cPts = c && (Array.isArray(c.spark) && c.spark.length >= 2 ? c.spark : (Array.isArray(c.points) && c.points.length >= 2 ? c.points : null));
+            if (c && cPts) {
+              state.sparklineMap[h.id] = cPts;
+              if (c.price > 0) h.currentPrice = c.price;
+              if (c.prevClose > 0) state.prevCloseMap[h.id] = c.prevClose;
+              if (c.prevClose > 0 && h.currentPrice > 0) {
+                state.dayChangeMap[h.id] = ((h.currentPrice - c.prevClose) / c.prevClose) * 100;
+              }
+            }
           } else {
-            newsWrap.innerHTML = `
-              <div class="detail-news-empty">
-                <div>아직 등록된 관련 해외 뉴스가 없어요</div>
-                <button type="button" class="detail-news-jump" id="detailJumpInsightsBtn">인사이트 탭 보기 →</button>
-              </div>
-            `;
-            const jumpBtn = document.getElementById('detailJumpInsightsBtn');
-            if (jumpBtn) {
-              jumpBtn.onclick = () => {
-                closeModal('holdingDetailModal');
-                switchTab('insights');
-              };
+            const sym = YAHOO_SYMBOL_MAP[tkrUpper];
+            if (!sym) return;
+            const y = await fetchYahooSymbolData(sym);
+            if (y && y.price > 0) {
+              if (h.costKRW === undefined && h.evalKRW !== undefined && h.profitKRW !== undefined) {
+                h.costKRW = h.evalKRW - h.profitKRW;
+              }
+              h.currentPrice = y.price;
+              delete h.exactVal;
+              delete h.exactProfit;
+              delete h.evalKRW;
+              delete h.profitKRW;
+              if (y.prevClose > 0) {
+                state.prevCloseMap[h.id] = y.prevClose;
+                state.dayChangeMap[h.id] = ((y.price - y.prevClose) / y.prevClose) * 100;
+              }
+              if (Array.isArray(y.spark) && y.spark.length >= 2) {
+                state.sparklineMap[h.id] = y.spark;
+              }
+              state.dayHighMap = state.dayHighMap || {};
+              state.dayLowMap = state.dayLowMap || {};
+              if (y.dayHigh > 0) state.dayHighMap[h.id] = y.dayHigh;
+              if (y.dayLow > 0) state.dayLowMap[h.id] = y.dayLow;
+              if (y.sessionLabel) state.sessionLabelMap[h.id] = y.sessionLabel;
             }
           }
+          if (currentDetailHoldingId === holdingId && activeDetailRange === '1d') {
+            renderDetailChartArea(h, '1d');
+          }
+        } catch (e) {}
+      }
+
+      function startDetailLiveTimer(holdingId) {
+        stopDetailLiveTimer();
+        refreshDetailLiveChart(holdingId);
+        detailLiveTimer = setInterval(() => {
+          if (currentDetailHoldingId === holdingId && activeDetailRange === '1d') {
+            refreshDetailLiveChart(holdingId);
+          }
+        }, 25000);
+      }
+
+      function normalizeTickerBase(raw) {
+        return String(raw || '')
+          .trim()
+          .toUpperCase()
+          .replace(/^(KRX|KOSPI|KOSDAQ|NASDAQ|NYSE|AMEX|BATS|ARCA):/i, '')
+          .replace(/\.(KS|KQ|KO)$/i, '');
+      }
+
+      function renderDetailRelatedNews(h) {
+        const newsWrap = document.getElementById('detailNewsWrap');
+        if (!newsWrap || !h) return;
+        const baseTkr = normalizeTickerBase(h.ticker);
+        const hNameClean = String(h.name || '').replace(/\s+/g, '').toUpperCase();
+        const aliasMap = {
+          HYPE: ['HYPE', 'PURR'], PURR: ['PURR', 'HYPE'],
+          VLD: ['VLD', 'VELO'], VELO: ['VELO', 'VLD'],
+          '466810': ['466810', '464920'], '464920': ['464920', '466810'],
+          GOLD: ['GOLD', 'GOLD_KR'], GOLD_KR: ['GOLD_KR', 'GOLD']
+        };
+        const matchKeys = new Set(aliasMap[baseTkr] || [baseTkr]);
+        const matched = (Array.isArray(insightsData) ? insightsData : []).filter(item => {
+          const tokens = String(item.ticker || '')
+            .split(/[,/|;\s]+/)
+            .map(normalizeTickerBase)
+            .filter(Boolean);
+          if (tokens.some(tk => matchKeys.has(tk))) return true;
+          const itemNameClean = String(item.name || '').replace(/\s+/g, '').toUpperCase();
+          if (hNameClean && itemNameClean && (itemNameClean.includes(hNameClean) || hNameClean.includes(itemNameClean))) return true;
+          return false;
+        }).sort((a, b) => parseSortableDateNum(b.date) - parseSortableDateNum(a.date)).slice(0, 10);
+
+        if (matched.length > 0) {
+          newsWrap.innerHTML = `<div class="detail-news-list">${matched.map(item => {
+            const sCls = item.sentiment === '호재' ? 'bull' : (item.sentiment === '악재' ? 'bear' : 'neutral');
+            return `
+              <article class="detail-news-card">
+                <div class="insight-meta">
+                  <span class="insight-date num">${escapeHtml(item.date)}</span>
+                  <span class="sentiment-pill ${sCls}">${escapeHtml(item.sentiment)}</span>
+                </div>
+                <div class="insight-headline" style="font-size:13.5px;">${escapeHtml(item.headline)}</div>
+                <div class="insight-body" style="font-size:12px;">${escapeHtml(item.summary)}</div>
+                <div class="insight-foot" style="padding-top:6px;">
+                  <span class="insight-source">${escapeHtml(item.source)}</span>
+                  <a class="insight-link" href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer">원문 보기 ↗</a>
+                </div>
+              </article>
+            `;
+          }).join('')}</div>`;
+        } else {
+          newsWrap.innerHTML = `
+            <div class="detail-news-empty">
+              <div>아직 등록된 관련 해외 뉴스가 없어요</div>
+              <button type="button" class="detail-news-jump" id="detailJumpInsightsBtn">인사이트 탭 보기 →</button>
+            </div>
+          `;
+          const jumpBtn = document.getElementById('detailJumpInsightsBtn');
+          if (jumpBtn) {
+            jumpBtn.onclick = () => {
+              closeModal('holdingDetailModal');
+              switchTab('insights');
+            };
+          }
         }
-        openModal('holdingDetailModal');
       }
 
       function openHoldingModal(holdingId) {
@@ -10828,11 +11245,12 @@
           const isPreOpen = !isRegularOpen && inPeriod(prePeriod);
           const isPostOpen = !isRegularOpen && !isPreOpen && inPeriod(postPeriod);
 
-          // Identify most recent trading date with regular-session data
+          // Identify most recent trading date with regular-session data (prefer today immediately on market open)
           let latestDateKey = null;
           for (let i = dateOrder.length - 1; i >= 0; i--) {
             const dk = dateOrder[i];
-            if (byDate[dk].regular.length >= 2 || byDate[dk].all.length >= 4) {
+            const b = byDate[dk];
+            if ((isRegularOpen && i === dateOrder.length - 1 && b.regular.length >= 1) || b.regular.length >= 2 || b.all.length >= 4) {
               latestDateKey = dk;
               break;
             }
@@ -10857,7 +11275,9 @@
           const regPrice = Number(meta.regularMarketPrice) || 0;
           const prePrice = Number(meta.preMarketPrice) || 0;
           const postPrice = Number(meta.postMarketPrice) || 0;
-          const metaPrevClose = Number(meta.previousClose || meta.chartPreviousClose) || 0;
+          const metaPrevClose = Number(meta.regularMarketPreviousClose || meta.previousClose || meta.chartPreviousClose) || 0;
+          const metaDayHigh = Number(meta.regularMarketDayHigh) || 0;
+          const metaDayLow = Number(meta.regularMarketDayLow) || 0;
 
           let sessionLabel = '최근 본장 마감';
           let price = regPrice;
@@ -10906,14 +11326,14 @@
             dayChangePct = meta.postMarketChangePercent;
           }
           const spark = (sparkXY && sparkXY.length >= 2) ? sparkXY : (sparkRaw.length >= 2 ? downsamplePoints(sparkRaw, 36) : []);
-          return { price, prevClose, dayChangePct, spark, sessionLabel };
+          return { price, prevClose, dayChangePct, spark, sessionLabel, dayHigh: metaDayHigh, dayLow: metaDayLow };
         } catch (e) {
           return null;
         }
       }
 
       async function fetchYahooSymbolData(symbol) {
-        const direct5m = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=5m&includePrePost=true`;
+        const direct5m = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?range=5d&interval=5m&includePrePost=true&_t=${Date.now()}`;
         const candidates = [
           `https://corsproxy.io/?url=${encodeURIComponent(direct5m)}`,
           `https://api.allorigins.win/raw?url=${encodeURIComponent(direct5m)}`,
@@ -11035,7 +11455,15 @@
               }
               h.currentPrice = d.price;
               if (d.spark && d.spark.length >= 2) state.sparklineMap[h.id] = d.spark;
-              if (typeof d.dayChangePct === 'number' && Number.isFinite(d.dayChangePct)) state.dayChangeMap[h.id] = d.dayChangePct;
+            state.dayHighMap = state.dayHighMap || {};
+            state.dayLowMap = state.dayLowMap || {};
+            if (d.dayHigh > 0) state.dayHighMap[h.id] = d.dayHigh;
+            if (d.dayLow > 0) state.dayLowMap[h.id] = d.dayLow;
+              if (d.prevClose > 0 && d.price > 0) {
+                state.dayChangeMap[h.id] = ((d.price - d.prevClose) / d.prevClose) * 100;
+              } else if (typeof d.dayChangePct === 'number' && Number.isFinite(d.dayChangePct)) {
+                state.dayChangeMap[h.id] = d.dayChangePct;
+              }
               if (d.prevClose > 0) state.prevCloseMap[h.id] = d.prevClose;
               if (d.sessionLabel) state.sessionLabelMap[h.id] = d.sessionLabel;
               delete h.exactVal;
@@ -11947,6 +12375,243 @@
       renderAll();
       renderInsights();
       renderVods();
+
+      // Smooth iOS/Toss-style real-time horizontal touch-swipe across the 5 bottom-nav tabs
+      (function setupTabSwipeNav() {
+        const SWIPE_TAB_ORDER = ['home', 'holdings', 'insights', 'vod', 'ideas'];
+        const shell = document.querySelector('.app-shell') || document.body;
+        const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+        let startX = 0;
+        let startY = 0;
+        let lastX = 0;
+        let startTime = 0;
+        let tracking = false;
+        let lockedAxis = null; // null | 'x' | 'y'
+        let activePanel = null;
+        let isAnimating = false;
+        let suppressClickUntil = 0;
+
+        shell.addEventListener('click', (e) => {
+          if (Date.now() < suppressClickUntil) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+        }, true);
+
+        const clearInline = (el) => {
+          if (!el) return;
+          el.style.transition = '';
+          el.style.transform = '';
+          el.style.opacity = '';
+          el.style.willChange = '';
+        };
+
+        const hasHorizontalScrollAncestor = (el) => {
+          let node = el;
+          while (node && node !== shell && node !== document.body) {
+            if (node.nodeType === 1) {
+              const st = window.getComputedStyle(node);
+              const ox = st.overflowX;
+              if ((ox === 'auto' || ox === 'scroll') && node.scrollWidth > node.clientWidth + 2) {
+                return true;
+              }
+            }
+            node = node.parentElement;
+          }
+          return false;
+        };
+
+        const isSwipeBlocked = () => {
+          if (isAnimating) return true;
+          const pin = document.getElementById('pinLockOverlay');
+          if (pin && !pin.classList.contains('is-unlocked')) return true;
+          if (document.querySelector('.modal-backdrop.open, .modal.open, .sheet-backdrop.open, .bottom-sheet.open, [role="dialog"].open')) {
+            return true;
+          }
+          return false;
+        };
+
+        const snapBack = (panel) => {
+          if (!panel) return;
+          isAnimating = true;
+          panel.style.transition = `transform 260ms ${EASE}, opacity 220ms ${EASE}`;
+          panel.style.transform = 'translate3d(0, 0, 0)';
+          panel.style.opacity = '1';
+          setTimeout(() => {
+            clearInline(panel);
+            isAnimating = false;
+          }, 270);
+        };
+
+        shell.addEventListener('touchstart', (e) => {
+          tracking = false;
+          lockedAxis = null;
+          activePanel = null;
+          if (!e.touches || e.touches.length !== 1) return;
+          if (isSwipeBlocked()) return;
+
+          const t = e.touches[0];
+          const x = t.clientX;
+          const y = t.clientY;
+          if (x < 20 || x > (window.innerWidth - 20)) return; // protect iOS edge back gesture
+
+          const target = e.target;
+          if (!target || typeof target.closest !== 'function') return;
+          if (target.closest('input, textarea, select, canvas, .chip-row, .filter-scroll, .filter-chips, .filter-row, .detail-range-bar, .detail-chart-canvas, .bottom-nav, .cur-toggle, .seg-group, .holdings-view-toggle, .insight-subtab-switch, .sort-select, .app-header, .media-sticky-top')) {
+            return;
+          }
+          const inSwipeableCard = Boolean(target.closest('.holding-row, .insight-card, .vod-card, .idea-card, .filing-card, .subtotal-open-portion-btn'));
+          if (!inSwipeableCard && target.closest('button, a, svg')) {
+            return;
+          }
+          if (inSwipeableCard) {
+            const innerBtn = target.closest('button, a');
+            if (innerBtn && !innerBtn.matches('.holding-row, .insight-card, .vod-card, .idea-card, .filing-card, .subtotal-open-portion-btn, .vod-open-link')) {
+              return;
+            }
+          }
+          if (hasHorizontalScrollAncestor(target)) return;
+          if (!SWIPE_TAB_ORDER.includes(state.activeTab)) return;
+
+          const panel = document.getElementById('tab-' + state.activeTab);
+          if (!panel) return;
+
+          startX = x;
+          startY = y;
+          lastX = x;
+          startTime = Date.now();
+          activePanel = panel;
+          tracking = true;
+        }, { passive: true });
+
+        shell.addEventListener('touchmove', (e) => {
+          if (!tracking || !activePanel || !e.touches || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          const dx = t.clientX - startX;
+          const dy = t.clientY - startY;
+          lastX = t.clientX;
+
+          if (lockedAxis === null) {
+            if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+              if (Math.abs(dy) >= Math.abs(dx)) {
+                lockedAxis = 'y';
+                tracking = false;
+                return;
+              }
+              lockedAxis = 'x';
+              if (Math.abs(dx) > 10) suppressClickUntil = Date.now() + 450;
+              activePanel.style.willChange = 'transform, opacity';
+              activePanel.style.transition = 'none';
+            } else {
+              return;
+            }
+          }
+          if (lockedAxis !== 'x') return;
+          if (Math.abs(dx) > 10) suppressClickUntil = Date.now() + 450;
+
+          const curIdx = SWIPE_TAB_ORDER.indexOf(state.activeTab);
+          const atLeftEdge = (curIdx === 0 && dx > 0);
+          const atRightEdge = (curIdx === SWIPE_TAB_ORDER.length - 1 && dx < 0);
+
+          let offsetX = dx;
+          if (atLeftEdge || atRightEdge) {
+            offsetX = Math.max(-60, Math.min(60, dx * 0.28)); // soft rubber-band resistance
+          } else {
+            const maxDrag = Math.min(window.innerWidth * 0.85, 340);
+            offsetX = Math.max(-maxDrag, Math.min(maxDrag, dx));
+          }
+
+          const panelW = activePanel.offsetWidth || window.innerWidth || 390;
+          const op = Math.max(0.76, 1 - Math.abs(offsetX) / (panelW * 2.2));
+          activePanel.style.transform = `translate3d(${offsetX.toFixed(1)}px, 0, 0)`;
+          activePanel.style.opacity = op.toFixed(3);
+        }, { passive: true });
+
+        const finishTouch = (clientX) => {
+          if (!tracking) return;
+          tracking = false;
+          const panel = activePanel;
+          activePanel = null;
+          if (!panel || lockedAxis !== 'x') {
+            clearInline(panel);
+            return;
+          }
+          if (isSwipeBlocked()) {
+            snapBack(panel);
+            return;
+          }
+
+          const dx = (typeof clientX === 'number' ? clientX : lastX) - startX;
+          const dt = Math.max(1, Date.now() - startTime);
+          const velocity = Math.abs(dx) / dt; // px/ms
+          const absX = Math.abs(dx);
+
+          const curIdx = SWIPE_TAB_ORDER.indexOf(state.activeTab);
+          const wantNext = dx < 0;
+          const nextIdx = wantNext ? curIdx + 1 : curIdx - 1;
+          const canSwitch = (curIdx >= 0 && nextIdx >= 0 && nextIdx < SWIPE_TAB_ORDER.length);
+          const passThreshold = (absX >= 56) || (absX >= 32 && velocity > 0.35);
+
+          if (!canSwitch || !passThreshold) {
+            snapBack(panel);
+            return;
+          }
+
+          isAnimating = true;
+          const targetTab = SWIPE_TAB_ORDER[nextIdx];
+          const panelW = panel.offsetWidth || window.innerWidth || 390;
+          const outX = wantNext ? -Math.round(panelW * 0.36) : Math.round(panelW * 0.36);
+
+          // Step 1: smoothly glide current panel out
+          panel.style.transition = `transform 150ms ${EASE}, opacity 140ms ease-out`;
+          panel.style.transform = `translate3d(${outX}px, 0, 0)`;
+          panel.style.opacity = '0';
+
+          setTimeout(() => {
+            clearInline(panel);
+            switchTab(targetTab);
+
+            // Step 2: glide incoming panel in from the opposite edge
+            const nextPanel = document.getElementById('tab-' + targetTab);
+            if (!nextPanel) {
+              isAnimating = false;
+              return;
+            }
+            const inX = wantNext ? Math.round(panelW * 0.28) : -Math.round(panelW * 0.28);
+            nextPanel.classList.remove('swipe-from-right', 'swipe-from-left');
+            nextPanel.style.willChange = 'transform, opacity';
+            nextPanel.style.transition = 'none';
+            nextPanel.style.transform = `translate3d(${inX}px, 0, 0)`;
+            nextPanel.style.opacity = '0.35';
+            void nextPanel.offsetWidth; // commit starting frame
+
+            requestAnimationFrame(() => {
+              nextPanel.style.transition = `transform 290ms ${EASE}, opacity 250ms ${EASE}`;
+              nextPanel.style.transform = 'translate3d(0, 0, 0)';
+              nextPanel.style.opacity = '1';
+              setTimeout(() => {
+                clearInline(nextPanel);
+                isAnimating = false;
+              }, 310);
+            });
+          }, 145);
+        };
+
+        shell.addEventListener('touchend', (e) => {
+          const t = e.changedTouches && e.changedTouches[0];
+          finishTouch(t ? t.clientX : lastX);
+        }, { passive: true });
+
+        shell.addEventListener('touchcancel', () => {
+          tracking = false;
+          const panel = activePanel;
+          activePanel = null;
+          if (lockedAxis === 'x' && panel) snapBack(panel);
+          else clearInline(panel);
+          lockedAxis = null;
+        }, { passive: true });
+      })();
       fetchMediaSheetTabs();
 
       // Auto-refresh every 60 seconds while page is visible
