@@ -37,7 +37,7 @@
       --active-fg: #101012;
       --active-bg: #F2F4F6;
       --safe-top: env(safe-area-inset-top, 0px);
-      --app-safe-top: 0px;
+      --app-safe-top: env(safe-area-inset-top, 0px);
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
@@ -62,23 +62,15 @@
       top: 0;
       left: 0;
       right: 0;
-      height: env(safe-area-inset-top, 0px);
+      height: var(--app-safe-top);
       background: var(--bg-app);
       background-color: var(--bg-app);
-      z-index: 99999;
+      z-index: 9999;
       pointer-events: none;
     }
 
     .ios-safe-bottom-guard {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: env(safe-area-inset-bottom, 0px);
-      background: var(--bg-app);
-      background-color: var(--bg-app);
-      z-index: 99999;
-      pointer-events: none;
+      display: none;
     }
 
     html[data-theme="light"] {
@@ -358,6 +350,7 @@
       padding-bottom: 18px;
     }
     .tab-scroll-body {
+      padding-bottom: calc(64px + max(10px, var(--safe-bottom)));
       flex: 1 1 auto;
       min-height: 0;
       overflow-y: auto;
@@ -1566,13 +1559,17 @@
     /* Flat Bottom Navigation */
     .bottom-nav {
       flex: 0 0 auto;
-      position: relative;
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
       width: 100%;
       max-width: 430px;
+      height: auto;
       z-index: 40;
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      padding: 8px 4px calc(8px + var(--safe-bottom));
+      padding: 8px 4px max(10px, var(--safe-bottom));
       background: var(--bg-app);
       background-color: var(--bg-app);
       backdrop-filter: none;
@@ -6070,6 +6067,11 @@
         clearTimeout(showToast._timer);
         showToast._timer = setTimeout(() => el.classList.remove('show'), 2500);
       }
+
+      try {
+        const isStandalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+        document.documentElement.classList.toggle('is-standalone', isStandalone);
+      } catch (_) {}
 
       function applyTheme(theme, persist = true) {
         state.theme = theme === 'light' ? 'light' : 'dark';
