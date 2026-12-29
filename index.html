@@ -7111,12 +7111,17 @@
         const padY = isLarge ? 6 : 3.5;
         const usableH = h - padY * 2;
         const toY = v => h - padY - ((v - minV) / span) * usableH;
-        const isKrTickerReal = /^\d{6}$/.test(tkrUpper);
+        const isKrTickerReal = /^\d{6}(\.K[SQ])?$/.test(tkrUpper);
+        const krSessReal = (isKrTickerReal && typeof getKrStockSessionInfo === 'function') ? getKrStockSessionInfo() : null;
         const usSessReal = (!isCryptoKst && !isKrTickerReal && typeof getUsStockSessionInfo === 'function') ? getUsStockSessionInfo() : null;
-        const activeUsFrac = (usSessReal && usSessReal.isLive) ? usSessReal.fraction : 1;
-        const maxW = isCryptoKst ? (w * getKstDayProgress().fraction) : (w * activeUsFrac);
-        const normPts = (isXY && !isCryptoKst && !isKrTickerReal)
-          ? stepHoldSessionXY(points, prevClose, (usSessReal && usSessReal.isLive) ? activeUsFrac : undefined)
+        const activeFrac = isKrTickerReal
+          ? ((krSessReal && krSessReal.isLive) ? krSessReal.fraction : 1)
+          : ((usSessReal && usSessReal.isLive) ? usSessReal.fraction : 1);
+        const maxW = isCryptoKst ? (w * getKstDayProgress().fraction) : (w * activeFrac);
+        const normPts = (isXY && !isCryptoKst)
+          ? (isKrTickerReal
+              ? stepHoldSessionXY(points.filter(p => p && typeof p.x === 'number' && p.x <= (activeFrac + 0.015)), prevClose, (krSessReal && krSessReal.isLive) ? activeFrac : undefined)
+              : stepHoldSessionXY(points, prevClose, (usSessReal && usSessReal.isLive) ? activeFrac : undefined))
           : points;
         const coords = isXY
           ? normPts.map(p => [Math.max(0, Math.min(1, p.x)) * w, toY(p.y)])
@@ -7129,7 +7134,7 @@
         const refLine = (prevClose > 0)
           ? `<line x1="0" y1="${toY(prevClose).toFixed(1)}" x2="${w}" y2="${toY(prevClose).toFixed(1)}" stroke="currentColor" stroke-opacity="0.22" stroke-dasharray="3 3" stroke-width="1"/>`
           : '';
-        const dot = (isXY || isCryptoKst || (usSessReal && usSessReal.isLive))
+        const dot = (isXY || isCryptoKst || (krSessReal && krSessReal.isLive) || (usSessReal && usSessReal.isLive))
           ? `<circle cx="${endX}" cy="${endY}" r="${isLarge ? 3.2 : 2.1}" fill="${stroke}"/>`
           : '';
         return `
@@ -8453,6 +8458,18 @@
         return Math.max(0.02, Math.min(1, (ny.mins - 570) / 390));
       }
 
+      function getKrStockSessionInfo(nowDate) {
+        const d = nowDate || new Date();
+        const kst = new Date(d.getTime() + 9 * 3600000);
+        const dow = kst.getUTCDay(); // 0=Sun, 6=Sat
+        const mins = kst.getUTCHours() * 60 + kst.getUTCMinutes() + kst.getUTCSeconds() / 60;
+        const isWeekday = dow >= 1 && dow <= 5;
+        if (isWeekday && mins >= 540 && mins <= 930) {
+          return { key: 'regular', label: '본장', isLive: true, fraction: Math.max(0.02, Math.min(1, (mins - 540) / 390)) };
+        }
+        return { key: 'closed', label: '최근 본장 마감', isLive: false, fraction: 1 };
+      }
+
       function getUsStockSessionInfo(nowDate) {
         const d = nowDate instanceof Date ? nowDate : new Date();
         const ny = getNyTimeParts(d);
@@ -9120,6 +9137,28 @@
         });
       }
 
+      function cleanVodField(val) {
+        const s = String(val ?? '').trim();
+        if (!s || s.toLowerCase() === 'undefined' || s.toLowerCase() === 'null') return '';
+        return s;
+      }
+
+      function getVodDisplayTitle(v) {
+        if (!v) return '';
+        return cleanVodField(v.titleKo) || cleanVodField(v.title) || 'CEO 인터뷰';
+      }
+
+      function formatVodMeta(v, includeDate = false) {
+        if (!v) return '';
+        const parts = [
+          cleanVodField(v.ceo),
+          cleanVodField(v.company) || cleanVodField(v.name) || cleanVodField(v.ticker),
+          cleanVodField(v.source) || cleanVodField(v.channel),
+          includeDate ? cleanVodField(v.date) : ''
+        ].filter(Boolean);
+        return parts.filter((s, idx, arr) => arr.indexOf(s) === idx).join(' · ');
+      }
+
       function openVodDetail(vodId) {
         const v = vodsData.find(x => x.id === vodId);
         if (!v) return;
@@ -9129,6 +9168,7 @@
         const bodyEl = document.getElementById('vodDetailBody');
         if (!badgesEl || !titleEl || !metaEl || !bodyEl) return;
 
+        const displayTitle = getVodDisplayTitle(v);
         badgesEl.innerHTML = `
           ${v.isWatchlist
             ? `<span class="vod-watch-pill">${escapeHtml(v.ticker)}</span>`
@@ -9136,11 +9176,14 @@
           ${v.lang ? `<span class="vod-lang-pill">${escapeHtml(v.lang)}</span>` : ''}
           ${v.theme ? `<span class="filing-theme-chip">${escapeHtml(v.theme)}</span>` : ''}
         `;
-        titleEl.textContent = v.title;
-        metaEl.textContent = `${v.ceo} · ${v.company} · ${v.source} · ${v.date}`;
+        titleEl.textContent = displayTitle;
+        metaEl.textContent = formatVodMeta(v, true);
 
         const thumbUrl = v.videoId ? `https://img.youtube.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg` : '';
-        const takeawaysHtml = (v.quotes || []).map(q => `
+        const effectiveQuotes = (Array.isArray(v.quotes) && v.quotes.length > 0)
+          ? v.quotes
+          : (cleanVodField(v.summary) ? [{ tag: '한글 핵심 발언 요약', text: cleanVodField(v.summary) }] : []);
+        const takeawaysHtml = effectiveQuotes.map(q => `
           <div class="vod-detail-takeaway">
             <span class="vod-detail-takeaway-tag">${escapeHtml(q.tag)}</span>
             <div class="vod-detail-takeaway-text">${escapeHtml(q.text)}</div>
@@ -9161,7 +9204,7 @@
             <div class="vod-detail-ctx">${escapeHtml(v.context)}</div>
           </div>` : ''}
           <div class="vod-detail-section">
-            <div class="vod-detail-sec-title">핵심 발언 · 포인트 (${(v.quotes || []).length})</div>
+            <div class="vod-detail-sec-title">핵심 발언 · 포인트 (${effectiveQuotes.length})</div>
             ${takeawaysHtml}
           </div>
           ${impactsHtml ? `<div class="vod-detail-section">
@@ -9209,11 +9252,13 @@
 
         listEl.innerHTML = filtered.map(v => {
           const thumbUrl = v.videoId ? `https://img.youtube.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg` : '';
+          const displayTitle = getVodDisplayTitle(v);
+          const metaLine = formatVodMeta(v, false);
           return `
-            <article class="vod-card is-clickable is-compact" data-open-vod="${escapeHtml(v.id)}" role="button" tabindex="0" aria-label="${escapeHtml(v.title)} 자세히 보기">
+            <article class="vod-card is-clickable is-compact" data-open-vod="${escapeHtml(v.id)}" role="button" tabindex="0" aria-label="${escapeHtml(displayTitle)} 자세히 보기">
               ${isItemUnread('vod', v) ? '<span class="item-unread-dot" aria-label="새 영상"></span>' : ''}
               <div class="vod-thumb-wrap is-compact">
-                ${thumbUrl ? `<img src="${thumbUrl}" alt="${escapeHtml(v.title)}" loading="lazy" onerror="this.style.display='none'" />` : ''}
+                ${thumbUrl ? `<img src="${thumbUrl}" alt="${escapeHtml(displayTitle)}" loading="lazy" onerror="this.style.display='none'" />` : ''}
                 <div class="vod-play-overlay">
                   <span class="vod-play-circle">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
@@ -9231,8 +9276,8 @@
                   </div>
                   <span class="insight-date num">${escapeHtml(v.date)}</span>
                 </div>
-                <div class="vod-title" style="font-size:14.5px;line-height:1.38;">${escapeHtml(v.title)}</div>
-                <div class="insight-source" style="margin-top:4px;font-size:11.5px;">${escapeHtml(v.ceo)} · ${escapeHtml(v.company)} · ${escapeHtml(v.source)}</div>
+                <div class="vod-title" style="font-size:14.5px;line-height:1.38;">${escapeHtml(displayTitle)}</div>
+                ${metaLine ? `<div class="insight-source" style="margin-top:4px;font-size:11.5px;">${escapeHtml(metaLine)}</div>` : ''}
                 <div class="vod-actions" style="margin-top:9px;">
                   <a class="vod-yt-btn" href="${escapeHtml(v.url)}" target="_blank" rel="noopener noreferrer" data-stop-vod="1">YouTube ↗</a>
                   <button type="button" class="vod-open-link" data-open-vod="${escapeHtml(v.id)}">자세히 보기 &gt;</button>
@@ -9981,7 +10026,9 @@
         return m ? m[1] : '';
       }
 
+      let _pendingInitialV3LiveBaseline = false;
       async function fetchMediaSheetTabs() {
+        _pendingInitialV3LiveBaseline = (readSeenStorage('seenBaselineReset_v3_20261229_live') !== '1');
         const sid = extractSheetId(state.sheetCsvUrl);
         if (!sid) return;
         const ts = Date.now();
@@ -10254,33 +10301,51 @@
         // --- Parse 'VOD' (날짜 | 티커 | 종목명 | CEO/인물 | 영상 제목 | 채널 | 유튜브 URL | 한글 핵심 발언 요약) ---
         try {
           if (rowsVod && rowsVod.length > 1) {
+            const VOD_KO_OVERRIDES = {
+              '0A3sGymV6kY': {
+                ceo: '알렉스 카프 (Alex Karp)',
+                company: 'Palantir',
+                source: 'CNBC Television',
+                title: "팔란티어 CEO 알렉스 카프: 'AI가 판매되는 방식이 완전히 잘못됐다'"
+              }
+            };
+            const hasHangul = (str) => /[\uAC00-\uD7A3]/.test(String(str || ''));
             const parsedVods = rowsVod.slice(1).map((r) => {
-              const date = String(r[0] || '').trim();
-              const ticker = String(r[1] || '').trim();
-              const name = String(r[2] || ticker).trim();
-              const ceo = String(r[3] || '').trim();
-              const title = String(r[4] || '').trim();
-              const channel = String(r[5] || 'YouTube').trim();
-              const url = String(r[6] || '').trim();
-              const summary = String(r[7] || '').trim();
+              const date = cleanVodField(r[0]);
+              const ticker = cleanVodField(r[1]);
+              const rawName = cleanVodField(r[2]);
+              const rawCeo = cleanVodField(r[3]);
+              const rawTitle = cleanVodField(r[4]);
+              const rawChannel = cleanVodField(r[5]) || 'YouTube';
+              const url = cleanVodField(r[6]);
+              const summary = cleanVodField(r[7]);
               const videoId = extractYtId(url);
-              if (!title || !videoId) return null;
+              if (!rawTitle || !videoId) return null;
+              const ov = VOD_KO_OVERRIDES[videoId] || null;
               const isHolding = state.holdings.some(h => String(h.ticker || '').toUpperCase() === ticker.toUpperCase());
+              const displayTitle = (ov && !hasHangul(rawTitle)) ? ov.title : rawTitle;
+              const company = (ov && ov.company) || rawName || ticker;
+              const source = (ov && ov.source) || rawChannel;
+              const ceo = (ov && !hasHangul(rawCeo)) ? ov.ceo : (rawCeo || rawName || ticker);
               return {
                 id: 'sheet-vod-' + videoId,
                 videoId,
-                ticker: ticker || name,
+                ticker: ticker || rawName,
                 group: isHolding ? 'holding' : 'watchlist',
                 isWatchlist: !isHolding,
                 theme: isHolding ? '보유 종목' : 'M7·AI',
                 lang: '영어',
-                ceo: ceo || name,
-                title,
-                titleKo: title,
-                channel,
+                ceo,
+                company,
+                name: rawName || company,
+                source,
+                channel: source,
+                title: displayTitle,
+                titleKo: displayTitle,
                 date,
                 url,
                 summary,
+                quotes: summary ? [{ tag: '한글 핵심 발언 요약', text: summary }] : [],
                 bullets: summary ? [summary] : [],
                 impacts: [],
                 note: ''
@@ -10289,7 +10354,8 @@
             if (parsedVods.length > 0) {
               const seenVod = new Set();
               const mergedVods = [];
-              parsedVods.concat(VERIFIED_VODS).forEach(v => {
+              // Prefer curated rich Korean VERIFIED_VODS entries on videoId collision
+              VERIFIED_VODS.concat(parsedVods).forEach(v => {
                 const k = String(v.videoId || v.url || v.id || '').trim().toLowerCase();
                 if (!k || seenVod.has(k)) return;
                 seenVod.add(k);
@@ -10357,12 +10423,12 @@
         } catch (e) {}
 
         // One-time v3 live baseline: mark initial live sheet snapshot as read once so only future items light red dots
-        if (
-          readSeenStorage('seenBaselineReset_v3_20261229_live') !== '1' &&
-          (rowsIns.length > 1 || rowsIdeas.length > 1 || rowsVod.length > 1 || rowsFilings.length > 1)
-        ) {
+        if (_pendingInitialV3LiveBaseline) {
           if (typeof applySeenBaselineAllFeeds === 'function') applySeenBaselineAllFeeds();
-          writeSeenStorage('seenBaselineReset_v3_20261229_live', '1');
+          if (rowsIns.length > 1 || rowsIdeas.length > 1 || rowsVod.length > 1 || rowsFilings.length > 1) {
+            writeSeenStorage('seenBaselineReset_v3_20261229_live', '1');
+          }
+          _pendingInitialV3LiveBaseline = false;
           if (typeof renderInsights === 'function') renderInsights();
           if (typeof renderFilings === 'function') renderFilings();
           if (typeof renderVods === 'function') renderVods();
@@ -10475,8 +10541,11 @@
                 if (req.result !== undefined && req.result !== null) {
                   const v = String(req.result);
                   if (!memorySeenStorage.has(k)) {
-                    memorySeenStorage.set(k, v);
-                    restored = true;
+                    const isStaleDuringV3 = (readSeenStorage('seenBaselineReset_v3_20261229') === '1' && k.startsWith('seenItemKeys_'));
+                    if (!isStaleDuringV3) {
+                      memorySeenStorage.set(k, v);
+                      restored = true;
+                    }
                   }
                   try {
                     if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
@@ -10709,6 +10778,7 @@
       }
 
       function isItemUnread(feedKey, item) {
+        if (typeof _pendingInitialV3LiveBaseline !== 'undefined' && _pendingInitialV3LiveBaseline) return false;
         const lsKey = SEEN_ITEMS_KEY_MAP[feedKey];
         if (!lsKey) return false;
         const itemKey = getFeedItemKey(feedKey, item);
@@ -10787,6 +10857,7 @@
       }
 
       function isFeedUnread(feedKey) {
+        if (typeof _pendingInitialV3LiveBaseline !== 'undefined' && _pendingInitialV3LiveBaseline) return false;
         const itemsLsKey = SEEN_ITEMS_KEY_MAP[feedKey];
         if (!itemsLsKey || readSeenStorage(itemsLsKey) === null) return false;
         const allItems = getFeedItemsForKey(feedKey);
@@ -12989,8 +13060,9 @@
           const meta = resultObj && resultObj.meta;
           if (!meta) return null;
 
-          const tz = meta.exchangeTimezoneName || (String(meta.symbol || '').endsWith('.KS') ? 'Asia/Seoul' : 'America/New_York');
-          const isKR = String(meta.symbol || '').endsWith('.KS') || tz === 'Asia/Seoul';
+          const symStr = String(meta.symbol || '').toUpperCase();
+          const tz = meta.exchangeTimezoneName || ((symStr.endsWith('.KS') || symStr.endsWith('.KQ')) ? 'Asia/Seoul' : 'America/New_York');
+          const isKR = symStr.endsWith('.KS') || symStr.endsWith('.KQ') || tz === 'Asia/Seoul';
           const isFutures = String(meta.symbol || '').includes('=F');
 
           const timestamps = Array.isArray(resultObj.timestamp) ? resultObj.timestamp : [];
@@ -13111,7 +13183,9 @@
             price = regPrice;
             sparkRaw = latestBucket ? (latestBucket.regular.length >= 2 ? latestBucket.regular : latestBucket.all) : [];
             if (!isFutures && latestBucket && latestBucket.regularXY.length >= 1) {
-              sparkXY = anchorSessionStart(latestBucket.regularXY, prevClose, getUsStockSessionInfo().fraction);
+              const sessFrac = isKR ? getKrStockSessionInfo().fraction : getUsStockSessionInfo().fraction;
+              const clippedXY = isKR ? latestBucket.regularXY.filter(p => p.x <= sessFrac + 0.015) : latestBucket.regularXY;
+              sparkXY = anchorSessionStart(clippedXY, prevClose, sessFrac);
             }
           } else if (isPreOpen && (prePrice > 0 || (latestBucket && latestBucket.pre.length > 0))) {
             sessionLabel = '프리장';
@@ -13135,6 +13209,9 @@
             sessionLabel = mmdd ? `최근 본장 마감 (${mmdd})` : '최근 본장 마감';
             if (latestBucket && latestBucket.regular.length >= 2) {
               sparkRaw = latestBucket.regular;
+              if (isKR && latestBucket.regularXY.length >= 2) {
+                sparkXY = anchorSessionStart(latestBucket.regularXY, prevClose, 1);
+              }
               price = regPrice > 0 ? regPrice : sparkRaw[sparkRaw.length - 1];
             } else if (latestBucket && latestBucket.all.length >= 2) {
               sparkRaw = latestBucket.all;
@@ -14805,8 +14882,8 @@
         }, { passive: true });
       })();
 
-      hydrateSeenFromIdb();
       initUnreadBaselines();
+      hydrateSeenFromIdb();
       updateUnreadDots();
       // === Immediate Parallel Preload (runs right away while PIN screen is open) ===
       const PRELOAD_TIMEOUT_MS = 14000;
