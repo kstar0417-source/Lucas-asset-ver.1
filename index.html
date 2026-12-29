@@ -6693,8 +6693,8 @@
 
       const VERIFIED_1D_PCT = {
         SGOV: 0.03,
-        PLTR: 0.1,
-        NVDA: 0.7,
+        PLTR: -0.64,
+        NVDA: 0.01,
         GOOGL: 1.2,
         QCOM: 0.4,
         INTC: -1.6,
@@ -6731,7 +6731,7 @@
 
       const REAL_DEC24_DATA = {
         // Exact Toss Securities screenshots (user verified)
-        PLTR: { prevClose: 207.83, high: 209.53, low: 206.91, close: 208.16, pct: 0.1 },
+        PLTR: { prevClose: 208.16, high: 209.53, low: 206.00, close: 206.82, pct: -0.64 },
         GOOGL: { prevClose: 289.42, high: 293.53, low: 290.89, close: 292.91, pct: 1.2 },
         SGOV: { prevClose: 100.34, high: 100.38, low: 100.34, close: 100.37, pct: 0.03 },
 
@@ -6741,7 +6741,7 @@
           pts: [57.09, 56.805, 56.87, 56.7896, 57.09, 56.725, 56.94, 56.875, 56.6312, 56.54, 56.625, 56.835, 56.88, 56.89, 56.765, 56.83, 56.82, 56.80, 56.78, 56.7351, 56.755, 56.70, 56.44, 56.3985]
         },
         NVDA: {
-          prevClose: 140.81, high: 143.57, low: 139.88, close: 141.83, pct: 0.85,
+          prevClose: 141.83, high: 143.57, low: 140.50, close: 141.85, pct: 0.01,
           pts: [140.23, 141.40, 143.17, 142.79, 142.55, 142.53, 142.79, 142.55, 142.14, 142.59, 143.13, 142.90, 142.84, 143.32, 142.27, 142.53, 142.74, 142.35, 142.40, 142.36, 142.05, 141.34, 141.85, 142.00]
         },
         QCOM: {
@@ -7177,11 +7177,20 @@
         const isUsEq = (h.currency === 'USD' && h.assetClass !== '크립토' && h.assetClass !== '금(현물)');
         const usSessNow = isUsEq ? getUsStockSessionInfo() : null;
         const rawSessMap = (state.sessionLabelMap && state.sessionLabelMap[h.id]) ? String(state.sessionLabelMap[h.id]) : '';
-        const liveDayPct = state.dayChangeMap ? state.dayChangeMap[h.id] : undefined;
+        const prevCloseLive = (state.prevCloseMap && Number(state.prevCloseMap[h.id]) > 0) ? Number(state.prevCloseMap[h.id]) : 0;
+        const rawLiveDayPct = state.dayChangeMap ? state.dayChangeMap[h.id] : undefined;
+        const recalcDayPct = (prevCloseLive > 0 && h.currentPrice > 0)
+          ? ((h.currentPrice - prevCloseLive) / prevCloseLive) * 100
+          : null;
+        // Always enforce exact consistency: (currentPrice - prevClose) / prevClose * 100
+        // when US regular/closed session is active or after-hours has ended, never mixing stale/ext pct with regular close.
+        const liveDayPct = (isUsEq && (!usSessNow || usSessNow.key === 'closed') && recalcDayPct !== null)
+          ? recalcDayPct
+          : (recalcDayPct !== null && (typeof rawLiveDayPct !== 'number' || !Number.isFinite(rawLiveDayPct) || Math.abs(rawLiveDayPct - recalcDayPct) > 0.05) && (!isUsEq || !usSessNow || usSessNow.key === 'closed' || rawSessMap === '본장' || rawSessMap === '프리장' || rawSessMap === '애프터' || rawSessMap === '애프터장')
+            ? recalcDayPct
+            : rawLiveDayPct);
         const hasLive = typeof liveDayPct === 'number' && Number.isFinite(liveDayPct);
-        const fmtPctCompact = (v) => (Math.abs(v) > 0 && Math.abs(v) < 0.1)
-          ? ((v > 0 ? '+' : '') + v.toFixed(2) + '%')
-          : formatPct(v, true);
+        const fmtPctCompact = (v) => formatPct(v, true);
 
         const buildUsSessLine = () => {
           if (!usSessNow || usSessNow.key === 'closed') return null;
@@ -7366,6 +7375,97 @@
 
 
       const VERIFIED_INSIGHTS = [
+        {
+          id: 'ins-20261228-rklb-satnews',
+          ticker: 'RKLB',
+          name: 'RKLB (로켓랩)',
+          category: '우주/발사 실적',
+          theme: '우주항공',
+          date: '2026-12-28',
+          sentiment: '호재',
+          headline: 'Rocket Lab Closes Record 2026 With 26th Electron Launch',
+          summary: '로켓랩이 뉴질랜드 제1발사장에서 비공개 고객의 지구관측 위성을 저궤도에 안착시키며 2026년 총 26회(궤도 일렉트론 22회·준궤도 극초음속 시험 HASTE 4회)로 역대 연간 최다 발사 기록을 경신했습니다. 앞서 11월 14일 일렉트론 누적 100회 발사도 돌파했으며, 확대된 수주잔고를 바탕으로 2027년에는 더욱 높은 발사 빈도를 달성할 계획이라고 밝혔습니다.',
+          source: 'SatNews',
+          url: 'https://satnews.com/2026/12/28/rocket-lab-closes-record-2026-with-26th-electron-launch/'
+        },
+        {
+          id: 'ins-20261228-rklb-iridium',
+          ticker: 'RKLB',
+          name: 'RKLB (로켓랩)',
+          category: '우주/실적·M&A',
+          theme: '우주항공',
+          date: '2026-12-28',
+          sentiment: '호재',
+          headline: 'Rocket Lab Is No Longer Just a Rocket Company. This Is How Much of Its Revenue Now Comes From Iridium.',
+          summary: '로켓랩이 12월 17일 이리듐(Iridium) 인수를 완료하며 합병 후 연 매출이 약 18억 달러 규모로 두 배 확대됐습니다. S&P 글로벌 데이터 기준 최근 12개월 매출·총이익률은 발사 서비스 $2.37억(43%), 우주 시스템 $6.45억(33.6%), 이리듐 $9.03억(71.4%)이며, 고수익 이리듐의 이익 기여로 기존 예상보다 1년 앞당겨진 2027년 흑자 전환이 기대된다고 분석했습니다.',
+          source: 'Nasdaq (The Motley Fool)',
+          url: 'https://www.nasdaq.com/articles/rocket-lab-no-longer-just-rocket-company-how-much-its-revenue-now-comes-iridium'
+        },
+        {
+          id: 'ins-20261228-cuba',
+          ticker: 'NVDA, IREN, USAR',
+          name: '시장/지정학 (NVDA·IREN·USAR 등)',
+          category: '매크로/지정학',
+          theme: '매크로',
+          date: '2026-12-28',
+          sentiment: '이슈',
+          headline: 'Stock Market Today, December 28, 2026: US Strikes Cuba, Stock Funds Fall Further',
+          summary: '트럼프 대통령이 12월 28일 새벽 미군의 쿠바 아바나 항만 군사시설·해군 조선소 정밀 공습 사실을 발표하면서 지정학적 불확실성이 확대됐습니다. 대중국 AI 칩 수출통제 법안 우려까지 겹치며 프리마켓에서 QQQ(-1.12%), SPY(-0.66%), NVDA(-2.67%), IREN(-5.68%), SMCI(-6.43%) 등 기술·데이터센터주가 약세를 보였습니다.',
+          source: 'StockTitan',
+          url: 'https://www.stocktitan.net/articles/stock-market-today-live-december-28-2026'
+        },
+        {
+          id: 'ins-20261228-quantum',
+          ticker: 'BTC, INFQ',
+          name: '비트코인 (BTC) · INFQ (인플렉션)',
+          category: '양자/크립토',
+          theme: '크립토',
+          date: '2026-12-28',
+          sentiment: '이슈',
+          headline: 'Companies Rush to Quantum-Proof Crypto',
+          summary: 'NSA의 12월 2일 양자내성 암호 전환 경고 이후 양자 관련주가 급등하고 비트코인은 4만 달러대 중반까지 밀렸습니다. 전체 비트코인의 약 3분의 1이 공개키가 노출된 구형 지갑에 있어 양자컴퓨터 해킹 우려가 커진 가운데, 코인베이스가 비상사태(\'코드 레드\')를 선포했고 스트라이프 지원 템포(Tempo)는 27개사와 양자내성 협의체를 출범했습니다.',
+          source: 'The Daily Upside',
+          url: 'https://www.thedailyupside.com/technology/companies-rush-to-quantum-proof-crypto/'
+        },
+        {
+          id: 'ins-20261228-megaspeed',
+          ticker: 'NVDA',
+          name: 'NVDA (엔비디아)',
+          category: '미중갈등/수출통제',
+          theme: '반도체',
+          date: '2026-12-28',
+          sentiment: '이슈',
+          headline: 'Megaspeed handed 2 charges over crime benefits involving more than $210.4 million',
+          summary: '싱가포르 법원이 엔비디아 AI 칩 중국 우회 반출 의혹의 핵심 클라우드 기업 메가스피드 인터내셔널에 대해 총 2억1,040만 싱가포르달러(512대 Dell H800 1억4,280만 달러 + 64대 Asus H800 1,904만 달러) 규모 불법 서버 이전 공모 관련 혐의 2건을 12월 28일 정식 기소했습니다. 다음 공판은 2027년 2월 22일로 연기됐습니다.',
+          source: 'The Straits Times',
+          url: 'https://www.straitstimes.com/singapore/courts-crime/megaspeed-handed-2-charges-over-crime-benefits-involving-more-than-210-4-million'
+        },
+        {
+          id: 'ins-20261228-aichipbill',
+          ticker: 'NVDA, AMAT',
+          name: '반도체/장비 (NVDA·AMAT 등)',
+          category: '정책/미중갈등',
+          theme: '반도체',
+          date: '2026-12-28',
+          sentiment: '이슈',
+          headline: 'Trump will not sign China AI chip bill but will let it become law',
+          summary: '트럼프 미국 대통령이 대중국 AI 칩 수출통제 강화 법안에 대해 서명은 거부하되 거부권 없이 법안이 그대로 발효되도록 두겠다고 밝혔습니다. 지난주 의회를 반대 없이 통과한 이 법안은 첨단 칩 위치 추적 의무화와 함께 미국 동맹국(네덜란드·일본 등)의 대중국 반도체 장비 수출통제 강화 및 의회 감독권 확대를 포함합니다.',
+          source: 'Reuters (via The Kathmandu Post)',
+          url: 'https://kathmandupost.com/world/2026/12/28/trump-will-not-sign-china-ai-chip-bill-but-will-let-it-become-law'
+        },
+        {
+          id: 'ins-20261228-hbm4e',
+          ticker: '000660',
+          name: 'SK하이닉스 (000660)',
+          category: '반도체/HBM',
+          theme: '반도체',
+          date: '2026-12-28',
+          sentiment: '호재',
+          headline: 'SK Hynix Kicks Off HBM4E Production As Samsung Closes In',
+          summary: 'SK하이닉스가 삼성전자의 추격 속에서 차세대 8단 HBM4E 칩 생산에 착수해 글로벌 고객사 인증(퀄리피케이션)용 양산급 샘플 공급에 나섰습니다. 옴디아 애널리스트는 본격적인 대량 출하가 엔비디아 차세대 베라 루빈 울트라 플랫폼(2027년 하반기 예상) 일정에 맞춰 진행될 것으로 분석했습니다.',
+          source: 'CommonWealth Magazine',
+          url: 'https://english.cw.com.tw/article/article.action?id=5225'
+        },
         {
           id: 'ins-pltr',
           ticker: 'PLTR',
@@ -7617,6 +7717,31 @@
       ];
 
       const VERIFIED_FILINGS = [
+        {
+          id: 'fil-20261228-infq-8k',
+          ticker: 'INFQ',
+          name: '인플렉션',
+          theme: '양자/AI',
+          formType: 'Form 8-K',
+          date: '2026.12.28',
+          headline: 'Infleqtion, Rydberg Technologies 인수 대가 최대 $87.9M 전액 주식 발행 공시 (Item 3.02)',
+          summary: '12월 19일 Rydberg Technologies 인수 계약 체결에 따라 현금 유출 없이 최대 $87.9M(종결 시 $7.5M, 36개월 베스팅 $35.0M, 매출 목표 조건부 최대 $45.4M) 규모의 미등록 보통주를 발행합니다. 양자 RF 센싱 상용화 가속화는 긍정적이나 신주 발행에 따른 지분 희석 우려가 병존합니다(12/22 인수 발표일 -9.4% 선반영).',
+          source: 'SEC EDGAR (Form 8-K)',
+          url: 'https://www.sec.gov/Archives/edgar/data/2007825/000162828026081325/0001628280-26-081325-index.htm',
+          summaryUrl: 'https://docs.google.com/presentation/d/1MsF2E06P7snB9I_V3IbN9QDiOa9Mnb154BOyQ0_gyu8/edit?usp=drivesdk'
+        },
+        {
+          id: 'fil-20261228-nvda-form4',
+          ticker: 'NVDA',
+          name: '엔비디아',
+          theme: '빅테크',
+          formType: 'Form 4',
+          date: '2026.12.28',
+          headline: '사외이사 Dawn E. Hudson, 보통주 35,000주 증여(Gift) 신고',
+          summary: '엔비디아 사외이사 Dawn E. Hudson이 12월 23일 직접 보유 보통주 35,000주를 증여(Gift)한 내역을 Form 4로 공시했습니다. 공개 시장 매도가 아닌 증여 거래로 주가 및 펀더멘털에 미치는 직접적 부정 영향은 제한적입니다.',
+          source: 'SEC EDGAR (Form 4)',
+          url: 'https://www.sec.gov/Archives/edgar/data/1045810/000121988826000004/0001219888-26-000004-index.htm'
+        },
         {
           id: 'fil-crcl-8k',
           ticker: 'CRCL',
@@ -9150,6 +9275,7 @@
       let ideaFilter = '전체';
 
       const GURU_QUOTES = [
+        { text: '투자에서 가장 위험한 네 마디는 ‘이번에는 다르다’이다.', author: '존 템플턴', date: '2026-12-29' },
         { text: '중요한 것은 맞느냐 틀리느냐가 아니라, 맞았을 때 얼마나 벌고 틀렸을 때 얼마나 잃느냐다.', author: '조지 소로스 (Soros on Soros)', date: '2026-12-28' },
         { text: '큰돈은 매수나 매도가 아니라 기다림에서 만들어진다.', author: '찰리 멍거' },
         { text: '예측할 수는 없지만, 대비할 수는 있다.', author: '하워드 막스' },
@@ -9159,9 +9285,9 @@
       ];
 
       let sheetGuruQuote = {
-        text: '중요한 것은 맞느냐 틀리느냐가 아니라, 맞았을 때 얼마나 벌고 틀렸을 때 얼마나 잃느냐다.',
-        author: '조지 소로스 (Soros on Soros)',
-        date: '2026-12-28'
+        text: '투자에서 가장 위험한 네 마디는 ‘이번에는 다르다’이다.',
+        author: '존 템플턴',
+        date: '2026-12-29'
       };     // Newest '명언' row from Google Sheet '투자제안' tab
       let sheetProposals = [];       // Parsed '시황' & '종목 코멘트' rows from Google Sheet '투자제안' tab
 
@@ -9371,6 +9497,18 @@
           meta: sc.meta,
           isBuiltIn: true
         }));
+        builtInList.push({
+          key: 'market-20261229-am',
+          date: '2026.12.29',
+          category: '시황',
+          ticker: '',
+          title: '2026-12-29 오전 시황 (12/28 미 정규장 마감·주요 이슈)',
+          meta: '2026.12.29 · Nasdaq · Trading Economics · CNN Business',
+          summary: '12/28(월) 미 증시는 쿠바 군사시설 공습과 대중국 AI 칩 수출통제 강화 법안 우려로 소폭 하락 마감했습니다. S&P 500 7,419(-0.16%), 나스닥 25,091(-0.38%), 다우 50,482(-0.11%). 미 10년물 국채금리 5.04%(+1bp), WTI $79.81(-1.38%), 금 $3,607.90(-1.06%), 원/달러 1,338.25원. 중국 희토류 보복 경계로 USAR(+13.15%)가 급등했고, NVDA는 규제·기소 이슈 속에서도 $141.85(+0.01%) 보합 마감했습니다.',
+          detail: '[간단 시황 요약]\n- 미국 3대 지수 (12/28 월 마감): S&P 500 7,419(-0.16%), 나스닥 25,091(-0.38%), 다우 50,482(-0.11%). 미군의 쿠바 아바나 항만 군사시설 정밀 공습과 대중국 AI 칩 수출통제 강화 법안 발효 우려가 기술·성장주에 부담을 줬습니다. 업종별로는 에너지가 강세, 유틸리티가 약세를 보였습니다.\n- 금리·원자재·환율: 미 10년물 국채금리 5.04%(+0.01%p), WTI 원유 $79.81(-1.38%), 브렌트유 $90.01(-0.87%), 금 $3,607.90(-1.06%), 원/달러 환율 1,338.25원. 시장은 12/30(수) FOMC 의사록 공개를 대기하며 2027년 1월 25bp 금리 인상 가능성을 80% 이상 반영 중입니다.\n\n[주요 이슈 정리]\n- USAR (유에스에이 레어어스): 미국의 대중국 AI 칩 수출통제 법안에 대한 중국의 희토류 보복 경계감이 부각되며 정규장 +13.15%($6.90) 급등했습니다(MP Materials +1.28% 동반 강세).\n- NVDA (엔비디아): 싱가포르 당국이 AI 칩 서버 576대($161.8M) 불법 우회 반출 혐의로 메가스피드를 기소(2027-02-22 공판 연기)했고 트럼프 대통령이 대중국 칩 수출통제 법안의 무서명 발효를 시사했으나, 주가는 $141.85(+0.01%)로 보합 마감했습니다.\n- RKLB (로켓랩): 2026년 26회 발사(성공률 100%) 신기록 마감 및 12/17 이리듐 인수 완료에 따른 합병 매출 확대가 부각됐습니다.',
+          source: 'Nasdaq/Motley Fool (https://www.nasdaq.com/articles/stock-market-today-dec-28-stocks-slip-tensions-cuba-and-new-ai-chip-export-curbs-weigh) | Trading Economics (https://tradingeconomics.com/united-states/government-bond-yield) | CNN Business (https://edition.cnn.com/2026/12/28/business/singapore-criminal-charges-megaspeed-nvidia-chips-intl-hnk) | SatNews (https://satnews.com/2026/12/28/rocket-lab-closes-record-2026-with-26th-electron-launch/)',
+          isBuiltIn: true
+        });
         builtInList.push({
           key: 'market-20261228-am',
           date: '2026.12.28',
@@ -9819,40 +9957,83 @@
         if (!sid) return;
         const ts = Date.now();
 
-        // 1st priority: single fast GAS call (?type=all_feeds) -> { insights, ideas, vod }
+        const pickRows = (obj, keys) => {
+          if (Array.isArray(obj)) return obj;
+          if (!obj || typeof obj !== 'object') return [];
+          if (Array.isArray(obj.rows)) return obj.rows;
+          if (Array.isArray(obj.data)) return obj.data;
+          const keyList = Array.isArray(keys) ? keys : [keys];
+          for (const k of keyList) {
+            if (Array.isArray(obj[k])) return obj[k];
+            const nested = obj[k];
+            if (nested && typeof nested === 'object') {
+              if (Array.isArray(nested.rows)) return nested.rows;
+              if (Array.isArray(nested.data)) return nested.data;
+            }
+          }
+          return [];
+        };
+
+        const isFilingLike = (cat, title) => /(공시|8-K|10-Q|10-K|6-K|DART|\bForm\s+[0-9])/i.test(`${cat || ''} ${title || ''}`);
+        const detectFormType = (cat, title) => {
+          const text = `${cat || ''} ${title || ''}`;
+          const m = text.match(/\b(10-K|10-Q|8-K|6-K|20-F|S-1|13F|DART)\b/i);
+          if (m) return m[1].toUpperCase() === 'DART' ? 'DART 공시' : `Form ${m[1].toUpperCase()}`;
+          return String(cat || '').includes('공시') ? String(cat).trim() : '공시';
+        };
+
+        // 1st priority: single fast GAS call (?type=all_feeds) -> { insights, ideas, vod, filings, earnings }
         let rowsIns = [];
         let rowsIdeas = [];
         let rowsVod = [];
+        let rowsFilings = [];
+        let rowsEarnings = [];
         const allFeeds = await fetchJsonWithTimeout(`${GAS_PROXY_URL}?type=all_feeds&_t=${ts}`, 8000);
         if (allFeeds && typeof allFeeds === 'object') {
-          if (Array.isArray(allFeeds.insights) && allFeeds.insights.length > 1) rowsIns = allFeeds.insights;
-          if (Array.isArray(allFeeds.ideas) && allFeeds.ideas.length > 1) rowsIdeas = allFeeds.ideas;
-          if (Array.isArray(allFeeds.vod) && allFeeds.vod.length > 1) rowsVod = allFeeds.vod;
+          const rIns = pickRows(allFeeds, ['insights', '인사이트']);
+          const rIdeas = pickRows(allFeeds, ['ideas', '투자제안', '투자 제안']);
+          const rVod = pickRows(allFeeds, ['vod', 'VOD']);
+          const rFil = pickRows(allFeeds, ['filings', '공시']);
+          const rEarn = pickRows(allFeeds, ['earnings', '실적']);
+          if (rIns.length > 1) rowsIns = rIns;
+          if (rIdeas.length > 1) rowsIdeas = rIdeas;
+          if (rVod.length > 1) rowsVod = rVod;
+          if (rFil.length > 1) rowsFilings = rFil;
+          if (rEarn.length > 1) rowsEarnings = rEarn;
         }
 
         // 2nd priority: individual GAS endpoints for any missing tab (parallel)
         const needIns = rowsIns.length <= 1;
         const needIdeas = rowsIdeas.length <= 1;
         const needVod = rowsVod.length <= 1;
-        if (needIns || needIdeas || needVod) {
-          const [gIns, gIdeas, gVod] = await Promise.all([
+        const needFilings = rowsFilings.length <= 1;
+        const needEarnings = rowsEarnings.length <= 1;
+        if (needIns || needIdeas || needVod || needFilings || needEarnings) {
+          const [gIns, gIdeas, gVod, gFil, gEarn] = await Promise.all([
             needIns ? fetchJsonWithTimeout(`${GAS_PROXY_URL}?type=insights&_t=${ts}`, 6500) : Promise.resolve(null),
             needIdeas ? fetchJsonWithTimeout(`${GAS_PROXY_URL}?type=ideas&_t=${ts}`, 6500) : Promise.resolve(null),
-            needVod ? fetchJsonWithTimeout(`${GAS_PROXY_URL}?type=vod&_t=${ts}`, 6500) : Promise.resolve(null)
+            needVod ? fetchJsonWithTimeout(`${GAS_PROXY_URL}?type=vod&_t=${ts}`, 6500) : Promise.resolve(null),
+            needFilings ? fetchJsonWithTimeout(`${GAS_PROXY_URL}?type=filings&_t=${ts}`, 6500) : Promise.resolve(null),
+            needEarnings ? fetchJsonWithTimeout(`${GAS_PROXY_URL}?type=earnings&_t=${ts}`, 6500) : Promise.resolve(null)
           ]);
-          if (needIns && gIns && Array.isArray(gIns.rows) && gIns.rows.length > 1) rowsIns = gIns.rows;
-          if (needIdeas && gIdeas && Array.isArray(gIdeas.rows) && gIdeas.rows.length > 1) rowsIdeas = gIdeas.rows;
-          if (needVod && gVod && Array.isArray(gVod.rows) && gVod.rows.length > 1) rowsVod = gVod.rows;
+          if (needIns) { const r = pickRows(gIns, ['insights', '인사이트']); if (r.length > 1) rowsIns = r; }
+          if (needIdeas) { const r = pickRows(gIdeas, ['ideas', '투자제안', '투자 제안']); if (r.length > 1) rowsIdeas = r; }
+          if (needVod) { const r = pickRows(gVod, ['vod', 'VOD']); if (r.length > 1) rowsVod = r; }
+          if (needFilings) { const r = pickRows(gFil, ['filings', '공시']); if (r.length > 1) rowsFilings = r; }
+          if (needEarnings) { const r = pickRows(gEarn, ['earnings', '실적']); if (r.length > 1) rowsEarnings = r; }
         }
 
         // 3rd priority fallback: Google Sheet gviz CSV for any still-empty tab
         await Promise.all([
           (rowsIns.length <= 1) ? fetchCsvRowsWithTimeout(`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('인사이트')}&_t=${ts}`, 5500).then(r => { if (r.length > 1) rowsIns = r; }) : Promise.resolve(),
           (rowsIdeas.length <= 1) ? fetchCsvRowsWithTimeout(`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('투자제안')}&_t=${ts}`, 4500).then(r => { if (r.length > 1) rowsIdeas = r; }) : Promise.resolve(),
-          (rowsVod.length <= 1) ? fetchCsvRowsWithTimeout(`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('VOD')}&_t=${ts}`, 4500).then(r => { if (r.length > 1) rowsVod = r; }) : Promise.resolve()
+          (rowsVod.length <= 1) ? fetchCsvRowsWithTimeout(`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('VOD')}&_t=${ts}`, 4500).then(r => { if (r.length > 1) rowsVod = r; }) : Promise.resolve(),
+          (rowsFilings.length <= 1) ? fetchCsvRowsWithTimeout(`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('공시')}&_t=${ts}`, 4500).then(r => { if (r.length > 1) rowsFilings = r; }) : Promise.resolve(),
+          (rowsEarnings.length <= 1) ? fetchCsvRowsWithTimeout(`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('실적')}&_t=${ts}`, 4500).then(r => { if (r.length > 1) rowsEarnings = r; }) : Promise.resolve()
         ]);
 
-        // --- Parse '인사이트' ---
+        // --- Parse '인사이트' (뉴스 & 공시 자동 분기) ---
+        const parsedFilingsFromIns = [];
         try {
           if (rowsIns && rowsIns.length > 1) {
             const hdr = rowsIns[0].map(h => String(h || '').replace(/\s+/g, ''));
@@ -9885,19 +10066,36 @@
             })).filter(x => x.headline && /^https?:\/\//i.test(x.url));
 
             if (parsed.length > 0) {
+              parsed.forEach((it, idx) => {
+                if (isFilingLike(it.category, it.headline)) {
+                  parsedFilingsFromIns.push({
+                    id: 'sheet-fil-ins-' + idx,
+                    ticker: it.ticker,
+                    name: it.name,
+                    theme: it.category.replace(/공시/g, '').trim() || '주요 공시',
+                    formType: detectFormType(it.category, it.headline),
+                    date: it.date,
+                    headline: it.headline,
+                    summary: it.summary,
+                    source: it.source,
+                    url: it.url
+                  });
+                }
+              });
+
+              const seenUrl = new Set();
               const seenIns = new Set();
               const mergedIns = [];
               parsed.concat(VERIFIED_INSIGHTS).forEach(it => {
+                const urlKey = String(it.url || '').trim().toLowerCase().replace(/\/+$/, '');
                 const key = String(it.headline || '').trim().toLowerCase();
-                if (!key || seenIns.has(key)) return;
-                seenIns.add(key);
+                if ((urlKey && seenUrl.has(urlKey)) || (!urlKey && (!key || seenIns.has(key)))) return;
+                if (urlKey) seenUrl.add(urlKey);
+                if (key) seenIns.add(key);
                 mergedIns.push(it);
               });
+              mergedIns.sort((a, b) => parseSortableDateNum(b && b.date) - parseSortableDateNum(a && a.date));
               insightsData = mergedIns;
-              if (readSeenStorage('sheetSeenInit_news_v1') === null) {
-                snapshotAllItemsAsSeen('news');
-                writeSeenStorage('sheetSeenInit_news_v1', '1');
-              }
               renderInsights();
               if (state.activeTab === 'insights' && activeInsightSubtab === 'news') {
                 markFeedSeen('news');
@@ -9911,6 +10109,68 @@
                   if (dh && typeof renderDetailRelatedNews === 'function') renderDetailRelatedNews(dh);
                 }
               }
+            }
+          }
+        } catch (e) {}
+
+        // --- Parse '공시' (dedicated '공시' tab + disclosure-tagged rows from '인사이트') ---
+        try {
+          const parsedFilingsTab = [];
+          if (rowsFilings && rowsFilings.length > 1) {
+            const hdr = rowsFilings[0].map(h => String(h || '').replace(/\s+/g, ''));
+            const findCol = (keys, fallback) => {
+              const idx = hdr.findIndex(h => keys.some(k => h.includes(k)));
+              return idx >= 0 ? idx : fallback;
+            };
+            const cDate = findCol(['날짜', '공시일', '일자'], 0);
+            const cTicker = findCol(['티커', '종목코드'], 1);
+            const cName = findCol(['종목명'], 2);
+            const cForm = findCol(['구분', '서식', '종류', '폼'], 3);
+            const cTitle = findCol(['제목', '헤드라인'], 4);
+            const cSum = findCol(['핵심요약', '요약'], 5);
+            const cSrc = findCol(['출처명', '출처'], 6);
+            const cUrl = findCol(['원문URL', 'URL', '링크'], 7);
+
+            rowsFilings.slice(1).forEach((r, i) => {
+              const headline = String(r[cTitle] || '').trim();
+              const url = String(r[cUrl] || '').trim();
+              if (!headline || !/^https?:\/\//i.test(url)) return;
+              const rawForm = String(r[cForm] || '').trim();
+              const ticker = String(r[cTicker] || '').trim();
+              parsedFilingsTab.push({
+                id: 'sheet-fil-' + i,
+                ticker,
+                name: String(r[cName] || ticker).trim(),
+                theme: rawForm || '주요 공시',
+                formType: detectFormType(rawForm, headline),
+                date: String(r[cDate] || '').trim(),
+                headline,
+                summary: String(r[cSum] || '').trim(),
+                source: String(r[cSrc] || 'SEC EDGAR / DART').trim(),
+                url
+              });
+            });
+          }
+          const incomingFilings = parsedFilingsTab.concat(parsedFilingsFromIns);
+          if (incomingFilings.length > 0) {
+            const seenFilUrl = new Set();
+            const seenFilTitle = new Set();
+            const mergedFil = [];
+            incomingFilings.concat(VERIFIED_FILINGS).forEach(it => {
+              const urlKey = String(it.url || '').trim().toLowerCase().replace(/\/+$/, '');
+              const titleKey = String(it.headline || '').trim().toLowerCase();
+              if ((urlKey && seenFilUrl.has(urlKey)) || (!urlKey && (!titleKey || seenFilTitle.has(titleKey)))) return;
+              if (urlKey) seenFilUrl.add(urlKey);
+              if (titleKey) seenFilTitle.add(titleKey);
+              mergedFil.push(it);
+            });
+            mergedFil.sort((a, b) => parseSortableDateNum(b && b.date) - parseSortableDateNum(a && a.date));
+            filingsData = mergedFil;
+            if (typeof renderFilings === 'function') renderFilings();
+            if (state.activeTab === 'insights' && activeInsightSubtab === 'filings') {
+              markFeedSeen('filings');
+            } else {
+              updateUnreadDots();
             }
           }
         } catch (e) {}
@@ -9945,19 +10205,16 @@
             });
             let changed = false;
             if (quotes.length > 0) {
-              quotes.sort((a, b) => normDate(b.date).localeCompare(normDate(a.date)) || (b.order - a.order));
+              quotes.sort((a, b) => parseSortableDateNum(b.date) - parseSortableDateNum(a.date) || (b.order - a.order));
               sheetGuruQuote = { text: quotes[0].text, author: quotes[0].author };
               changed = true;
             }
             if (props.length > 0) {
+              props.sort((a, b) => parseSortableDateNum(b.date) - parseSortableDateNum(a.date));
               sheetProposals = props;
               changed = true;
             }
             if (changed) {
-              if (readSeenStorage('sheetSeenInit_ideas_v1') === null) {
-                snapshotAllItemsAsSeen('ideas');
-                writeSeenStorage('sheetSeenInit_ideas_v1', '1');
-              }
               renderIdeas();
               updateUnreadDots();
             }
@@ -9967,7 +10224,7 @@
         // --- Parse 'VOD' (날짜 | 티커 | 종목명 | CEO/인물 | 영상 제목 | 채널 | 유튜브 URL | 한글 핵심 발언 요약) ---
         try {
           if (rowsVod && rowsVod.length > 1) {
-            const parsedVods = rowsVod.slice(1).map((r, i) => {
+            const parsedVods = rowsVod.slice(1).map((r) => {
               const date = String(r[0] || '').trim();
               const ticker = String(r[1] || '').trim();
               const name = String(r[2] || ticker).trim();
@@ -10002,12 +10259,13 @@
             if (parsedVods.length > 0) {
               const seenVod = new Set();
               const mergedVods = [];
-              VERIFIED_VODS.concat(parsedVods).forEach(v => {
-                const k = String(v.videoId || v.url || v.id || '').trim();
+              parsedVods.concat(VERIFIED_VODS).forEach(v => {
+                const k = String(v.videoId || v.url || v.id || '').trim().toLowerCase();
                 if (!k || seenVod.has(k)) return;
                 seenVod.add(k);
                 mergedVods.push(v);
               });
+              mergedVods.sort((a, b) => parseSortableDateNum(b && b.date) - parseSortableDateNum(a && a.date));
               vodsData = mergedVods;
               if (typeof renderVods === 'function') renderVods();
               if (state.activeTab === 'vod') {
@@ -10019,58 +10277,50 @@
           }
         } catch (e) {}
 
-        // Fetch '실적' tab (티커 | 분기 | 매출액 | 매출액_YoY | 영업이익 | 영업이익_YoY | 단위 | 공시일 | 출처)
+        // --- Parse '실적' (티커 | 분기 | 매출액 | 매출액_YoY | 영업이익 | 영업이익_YoY | 단위 | 공시일 | 출처) ---
         try {
-          const earnUrl = `https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent('실적')}`;
-          const ctrl3 = new AbortController();
-          const t3 = setTimeout(() => ctrl3.abort(), 4500);
-          const res3 = await fetch(earnUrl, { signal: ctrl3.signal, cache: 'no-store' });
-          clearTimeout(t3);
-          if (res3.ok) {
-            const text3 = await res3.text();
-            const rows3 = typeof parseCsvRows === 'function' ? parseCsvRows(text3) : [];
-            if (rows3.length > 1) {
-              const parsed = {};
-              rows3.slice(1).forEach(r => {
-                const rawTicker = String(r[0] || '').trim();
-                const qLabel = String(r[1] || '').trim();
-                const revRaw = String(r[2] || '').trim();
-                const revYoyRaw = String(r[3] || '').trim();
-                const opRaw = String(r[4] || '').trim();
-                const opYoyRaw = String(r[5] || '').trim();
-                const unitRaw = String(r[6] || '').trim();
-                const filedDate = String(r[7] || '').trim();
-                const source = String(r[8] || '').trim();
-                const key = normalizeValuationKey(rawTicker);
-                if (!key || !qLabel) return;
-                const base = STOCK_VALUATION_DATA[key];
-                if (!base) return;
-                const revM = parseSheetMoneyToBaseM(revRaw, unitRaw, base.baseCurrency);
-                const opM = parseSheetMoneyToBaseM(opRaw, unitRaw, base.baseCurrency);
-                if (revM == null && opM == null && !revYoyRaw && !opYoyRaw) return;
-                const revYoy = classifyYoyLabel(revYoyRaw);
-                const opYoy = classifyYoyLabel(opYoyRaw);
-                if (!parsed[key]) parsed[key] = [];
-                parsed[key].push({
-                  q: qLabel,
-                  revM,
-                  opM,
-                  revYoyLabel: revYoy.label,
-                  revYoyCls: revYoy.cls,
-                  opYoyLabel: opYoy.label,
-                  opYoyCls: opYoy.cls,
-                  filedDate,
-                  source
-                });
+          if (rowsEarnings && rowsEarnings.length > 1) {
+            const parsedEarn = {};
+            rowsEarnings.slice(1).forEach(r => {
+              const rawTicker = String(r[0] || '').trim();
+              const qLabel = String(r[1] || '').trim();
+              const revRaw = String(r[2] || '').trim();
+              const revYoyRaw = String(r[3] || '').trim();
+              const opRaw = String(r[4] || '').trim();
+              const opYoyRaw = String(r[5] || '').trim();
+              const unitRaw = String(r[6] || '').trim();
+              const filedDate = String(r[7] || '').trim();
+              const source = String(r[8] || '').trim();
+              const key = normalizeValuationKey(rawTicker);
+              if (!key || !qLabel) return;
+              const base = STOCK_VALUATION_DATA[key];
+              if (!base) return;
+              const revM = parseSheetMoneyToBaseM(revRaw, unitRaw, base.baseCurrency);
+              const opM = parseSheetMoneyToBaseM(opRaw, unitRaw, base.baseCurrency);
+              if (revM == null && opM == null && !revYoyRaw && !opYoyRaw) return;
+              const revYoy = classifyYoyLabel(revYoyRaw);
+              const opYoy = classifyYoyLabel(opYoyRaw);
+              if (!parsedEarn[key]) parsedEarn[key] = [];
+              parsedEarn[key].push({
+                q: qLabel,
+                revM,
+                opM,
+                revYoyLabel: revYoy.label,
+                revYoyCls: revYoy.cls,
+                opYoyLabel: opYoy.label,
+                opYoyCls: opYoy.cls,
+                filedDate,
+                source
               });
-              if (Object.keys(parsed).length > 0) {
-                sheetEarningsByTicker = parsed;
-                // Re-render valuation pane live if detail modal is currently open
-                const openDetail = document.getElementById('holdingDetailModal');
-                if (openDetail && openDetail.classList.contains('is-open') && state.detailTicker) {
-                  const h = holdings.find(item => item.ticker === state.detailTicker);
-                  if (h) renderDetailValuationPane(h);
-                }
+            });
+            if (Object.keys(parsedEarn).length > 0) {
+              sheetEarningsByTicker = parsedEarn;
+              const openDetail = document.getElementById('holdingDetailModal');
+              if (openDetail && (openDetail.classList.contains('is-open') || openDetail.classList.contains('open'))) {
+                const targetH = state.detailTicker
+                  ? state.holdings.find(item => item.ticker === state.detailTicker)
+                  : (currentDetailHoldingId ? state.holdings.find(item => item.id === currentDetailHoldingId) : null);
+                if (targetH && typeof renderDetailValuationPane === 'function') renderDetailValuationPane(targetH);
               }
             }
           }
@@ -10253,25 +10503,17 @@
           return `${t.date || ''}|${t.headline || ''}|${t.url || ''}`;
         }
         if (feedKey === 'filings') {
-          const sorted = sortByDateDesc(filingsData);
-          if (!sorted.length) return '';
-          const t = sorted[0];
-          return `${t.date || ''}|${t.headline || t.title || ''}|${t.url || ''}`;
+          const sorted = sortByDateDesc(filingsData).slice(0, 20);
+          return sorted.map(v => getFeedItemKey('filings', v)).filter(Boolean).join(',');
         }
         if (feedKey === 'vod') {
-          const sorted = sortByDateDesc(vodsData);
+          const sorted = sortByDateDesc(vodsData).slice(0, 20);
           if (!sorted.length) return '';
-          const t = sorted[0];
-          return `${t.date || ''}|${t.id || ''}|${t.title || ''}`;
+          return sorted.map(v => getFeedItemKey('vod', v)).filter(Boolean).join(',');
         }
         if (feedKey === 'ideas') {
-          const combined = (Array.isArray(sheetProposals) ? sheetProposals : []).concat(
-            typeof BUILTIN_STOCK_COMMENTS !== 'undefined' && Array.isArray(BUILTIN_STOCK_COMMENTS) ? BUILTIN_STOCK_COMMENTS : []
-          );
-          const sorted = sortByDateDesc(combined);
-          if (!sorted.length) return '';
-          const t = sorted[0];
-          return `${t.date || ''}|${t.category || ''}|${t.title || ''}`;
+          const sorted = getFeedItemsForKey('ideas');
+          return sorted.map(v => getFeedItemKey('ideas', v)).filter(Boolean).join(',');
         }
         return '';
       }
@@ -10308,6 +10550,14 @@
         if (!lsKey) return;
         const sig = getFeedSignature(feedKey);
         if (sig) writeSeenStorage(lsKey, sig);
+        if (SEEN_ITEMS_KEY_MAP[feedKey]) {
+          const fSeen = loadSeenItemKeys(feedKey);
+          getFeedItemsForKey(feedKey).forEach(it => {
+            const k = getFeedItemKey(feedKey, it);
+            if (k) fSeen.add(k);
+          });
+          saveSeenItemKeys(feedKey, fSeen);
+        }
         if (feedKey === 'ideas' && typeof IDEAS_RELEASE_ID === 'string') {
           writeSeenStorage('ideasReleaseSeen_v1', IDEAS_RELEASE_ID);
           writeSeenStorage('ideasTabReleaseSeen_v1', IDEAS_RELEASE_ID);
@@ -10340,13 +10590,18 @@
         if (!item) return '';
         const normD = (d) => String(d || '').replace(/[^0-9]/g, '');
         const normT = (t) => String(t || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        const normUrl = (u) => String(u || '').trim().toLowerCase().replace(/\/+$/, '');
         if (feedKey === 'news') {
-          return `${normD(item.date)}|${normT(item.headline)}|${String(item.url || '').trim()}`;
+          return `${normD(item.date)}|${normUrl(item.url) || normT(item.headline)}`;
         }
         if (feedKey === 'filings') {
-          return `${normD(item.date)}|${normT(item.formType || item.form)}|${normT(item.headline || item.title)}|${String(item.url || '').trim()}`;
+          return `${normD(item.date)}|${normUrl(item.url) || (normT(item.formType || item.form).replace(/^form\s+/, '') + '|' + normT(item.headline || item.title))}`;
         }
         if (feedKey === 'vod') {
+          const vid = String(item.videoId || '').trim() || (typeof extractYtId === 'function' ? extractYtId(item.url) : '');
+          if (vid) return `yt:${vid}`;
+          const urlKey = String(item.url || '').trim().toLowerCase().replace(/\/+$/, '');
+          if (urlKey) return `url:${urlKey}`;
           return `${normD(item.date)}|${String(item.id || '').trim()}|${normT(item.title)}`;
         }
         if (feedKey === 'ideas') {
@@ -10372,6 +10627,7 @@
           if (typeof BUILTIN_STOCK_COMMENTS !== 'undefined' && Array.isArray(BUILTIN_STOCK_COMMENTS)) {
             BUILTIN_STOCK_COMMENTS.forEach(sc => merged.push(sc));
           }
+          merged.push({ key: 'market-20261229-am', date: '2026.12.29', category: '시황', title: '2026-12-29 오전 시황 (12/28 미 정규장 마감·주요 이슈)' });
           merged.push({ key: 'market-20261228-am', date: '2026.12.28', category: '시황', title: '2026-12-28 오전 시황 (12/24 마감·주말 주요 이슈)' });
           merged.push({ key: 'market', date: '2026.12.24', category: '시황', title: '2026-12-24 미국 증시 마감 시황' });
           const dedup = new Map();
@@ -10411,8 +10667,6 @@
         if (!lsKey) return false;
         const itemKey = getFeedItemKey(feedKey, item);
         if (!itemKey) return false;
-        const lastSig = UNREAD_KEY_MAP[feedKey] ? readSeenStorage(UNREAD_KEY_MAP[feedKey]) : null;
-        if (lastSig && getFeedSignature(feedKey) === lastSig) return false;
         if (readSeenStorage(lsKey) === null) return false;
         return !loadSeenItemKeys(feedKey).has(itemKey);
       }
@@ -10491,20 +10745,10 @@
       }
 
       function isFeedUnread(feedKey) {
-        const lsKey = UNREAD_KEY_MAP[feedKey];
-        if (!lsKey) return false;
-        const sig = getFeedSignature(feedKey);
-        if (!sig) return false;
         const itemsLsKey = SEEN_ITEMS_KEY_MAP[feedKey];
-        if (itemsLsKey && readSeenStorage(itemsLsKey) !== null) {
-          const allItems = getFeedItemsForKey(feedKey);
-          if (allItems.length > 0 && !allItems.some(it => isItemUnread(feedKey, it))) {
-            return false;
-          }
-        }
-        const seen = readSeenStorage(lsKey);
-        if (seen === null) return false;
-        return seen !== sig;
+        if (!itemsLsKey || readSeenStorage(itemsLsKey) === null) return false;
+        const allItems = getFeedItemsForKey(feedKey);
+        return allItems.length > 0 && allItems.some(it => isItemUnread(feedKey, it));
       }
 
       function updateUnreadDots() {
@@ -10517,14 +10761,8 @@
           const el = document.getElementById(id);
           if (el) el.classList.toggle('hidden', !show);
         };
-        const insSig = getInsightsTabSignature();
-        const insTabSeen = readSeenStorage(INSIGHTS_TAB_SEEN_KEY);
-        const insightsTabUnread = (newsUnread || filingsUnread) && (insTabSeen !== null && insTabSeen !== insSig);
-        const ideasSig = getFeedSignature('ideas');
-        const ideasTabSeen = readSeenStorage(IDEAS_TAB_SEEN_KEY);
-        const ideasTabRelSeen = readSeenStorage('ideasTabReleaseSeen_v1');
-        const needsIdeasTabRel = (typeof IDEAS_RELEASE_ID === 'string') && ideasTabRelSeen !== IDEAS_RELEASE_ID;
-        const ideasTabUnread = ideasUnread && (needsIdeasTabRel || (ideasTabSeen !== null && ideasTabSeen !== ideasSig));
+        const insightsTabUnread = newsUnread || filingsUnread;
+        const ideasTabUnread = ideasUnread;
         setDot('subtabDotNews', newsUnread);
         setDot('subtabDotFilings', filingsUnread);
         setDot('navDotInsights', insightsTabUnread);
@@ -10578,6 +10816,7 @@
         if (tabId === 'ideas') {
           renderIdeas();
           markIdeasTabSeen();
+          markFeedSeen('ideas');
         }
         if (tabId === 'portion') {
           requestAnimationFrame(() => {
@@ -12812,13 +13051,15 @@
           const regPrice = Number(meta.regularMarketPrice) || 0;
           const prePrice = Number(meta.preMarketPrice) || 0;
           const postPrice = Number(meta.postMarketPrice) || 0;
-          const metaPrevClose = Number(meta.regularMarketPreviousClose || meta.previousClose || meta.chartPreviousClose) || 0;
+          const metaAuthPrevClose = Number(meta.regularMarketPreviousClose || meta.previousClose) || 0;
+          const metaPrevClose = metaAuthPrevClose || Number(meta.chartPreviousClose) || 0;
           const metaDayHigh = Number(meta.regularMarketDayHigh) || 0;
           const metaDayLow = Number(meta.regularMarketDayLow) || 0;
 
           let sessionLabel = '최근 본장 마감';
           let price = regPrice;
-          let prevClose = prevSessionClose > 0 ? prevSessionClose : metaPrevClose;
+          // Prefer Yahoo's authoritative previous regular close (matches Google Finance); fall back to chart bucket then chartPreviousClose
+          let prevClose = metaAuthPrevClose > 0 ? metaAuthPrevClose : (prevSessionClose > 0 ? prevSessionClose : metaPrevClose);
           let sparkRaw = [];
 
           const latestBucket = latestDateKey ? byDate[latestDateKey] : null;
@@ -12863,10 +13104,10 @@
 
           if (!price || price <= 0) return null;
           let dayChangePct = prevClose > 0 ? ((price - prevClose) / prevClose) * 100 : null;
-          if (isPreOpen && typeof meta.preMarketChangePercent === 'number' && Number.isFinite(meta.preMarketChangePercent)) {
-            dayChangePct = meta.preMarketChangePercent;
-          } else if (isPostOpen && typeof meta.postMarketChangePercent === 'number' && Number.isFinite(meta.postMarketChangePercent)) {
-            dayChangePct = meta.postMarketChangePercent;
+          if (isPreOpen && prePrice > 0 && regPrice > 0) {
+            dayChangePct = ((prePrice - regPrice) / regPrice) * 100;
+          } else if (isPostOpen && postPrice > 0 && regPrice > 0) {
+            dayChangePct = ((postPrice - regPrice) / regPrice) * 100;
           }
           const bHighArr = latestBucket ? (latestBucket.regHighs.length ? latestBucket.regHighs : latestBucket.allHighs) : [];
           const bLowArr = latestBucket ? (latestBucket.regLows.length ? latestBucket.regLows : latestBucket.allLows) : [];
@@ -14683,6 +14924,15 @@
           if (snap.prevCloseMap) Object.assign(state.prevCloseMap, snap.prevCloseMap);
           if (snap.sessionLabelMap) Object.assign(state.sessionLabelMap, snap.sessionLabelMap);
           if (snap.sparklineMap) Object.assign(state.sparklineMap, snap.sparklineMap);
+          if (Array.isArray(state.holdings)) {
+            state.holdings.forEach(h => {
+              const p = Number(h.currentPrice) || 0;
+              const pc = Number(state.prevCloseMap[h.id]) || 0;
+              if (p > 0 && pc > 0) {
+                state.dayChangeMap[h.id] = ((p - pc) / pc) * 100;
+              }
+            });
+          }
           if (typeof renderAll === 'function') renderAll();
         } catch (_) {}
       }
