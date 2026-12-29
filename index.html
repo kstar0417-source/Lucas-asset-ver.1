@@ -9556,7 +9556,12 @@
           const verdictBadge = it.verdict
             ? `<span class="prop-verdict-pill ${escapeHtml(it.verdictCls || 'is-hold')}">${escapeHtml(it.verdict)}</span>`
             : '';
-          const metaLine = it.meta || [it.date, it.sourceLabel || ''].filter(Boolean).join(' · ');
+          const rawMetaSrc = String(it.sourceLabel || it.source || '').replace(/\(\s*https?:\/\/[^)]+\)/gi, '').replace(/https?:\/\/\S+/gi, '').trim();
+          const shortSrcNames = rawMetaSrc.split(/[|\n]+/).map(s => s.trim()).filter(Boolean).slice(0, 3).join(' · ');
+          const cleanMeta = it.meta
+            ? String(it.meta).replace(/\(\s*https?:\/\/[^)]+\)/gi, '').replace(/https?:\/\/\S+/gi, '').replace(/\s*[|·]\s*$/g, '').trim()
+            : [it.date, shortSrcNames].filter(Boolean).join(' · ');
+          const metaLine = cleanMeta || String(it.date || '').trim();
           return `
             <article class="brief-card idea-card is-clickable" data-open-proposal="${escapeHtml(it.key)}" role="button" tabindex="0">
               ${isItemUnread('ideas', it) ? '<span class="item-unread-dot" aria-label="새 제안"></span>' : ''}
@@ -9849,7 +9854,7 @@
             ${item.ticker ? `<span class="brief-ticker-pill num">${escapeHtml(item.ticker)}</span>` : ''}
           `;
           titleEl.textContent = item.title;
-          metaEl.textContent = [item.date, item.sourceLabel || 'Google Sheet 연동'].filter(Boolean).join(' · ');
+          metaEl.textContent = String(item.date || '').trim();
 
           const bodyParagraphs = String(item.detail || '')
             .split(/\n+/)
@@ -9858,14 +9863,38 @@
             .map(p => `<p>${escapeHtml(p)}</p>`)
             .join('');
 
-          const srcLinks = String(item.source || '')
-            .split(/[\n,;]+/)
-            .map(s => s.trim())
-            .filter(s => /^https?:\/\//i.test(s))
-            .map((u, idx) => `
-              <a class="prop-src-link" href="${escapeHtml(u)}" target="_blank" rel="noopener noreferrer">
-                <span>출처 원문 ${idx + 1}</span>
-                <span>열기 ↗</span>
+          const parsedSources = [];
+          const seenSrcUrl = new Set();
+          String(item.source || '').split(/[|\n;]+/).forEach(chunk => {
+            const c = chunk.trim();
+            if (!c) return;
+            const mNamed = c.match(/^(.+?)\s*\((https?:\/\/[^)\s]+)\)$/i);
+            if (mNamed) {
+              const u = mNamed[2].trim();
+              if (!seenSrcUrl.has(u)) {
+                seenSrcUrl.add(u);
+                parsedSources.push({ label: mNamed[1].trim(), url: u });
+              }
+              return;
+            }
+            const urlMatches = c.match(/https?:\/\/[^\s),;]+/gi) || [];
+            if (urlMatches.length > 0) {
+              urlMatches.forEach(u => {
+                const cleanU = u.trim();
+                if (!seenSrcUrl.has(cleanU)) {
+                  seenSrcUrl.add(cleanU);
+                  let host = cleanU;
+                  try { host = new URL(cleanU).hostname.replace(/^www\./i, ''); } catch (_) {}
+                  const label = c.replace(cleanU, '').replace(/[()]/g, '').trim() || host;
+                  parsedSources.push({ label, url: cleanU });
+                }
+              });
+            }
+          });
+          const srcLinks = parsedSources.map(s => `
+              <a class="prop-src-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">
+                <span>${escapeHtml(s.label)}</span>
+                <span>↗</span>
               </a>
             `).join('');
 
@@ -10195,7 +10224,8 @@
                 const author = (summary && summary.length > title.length) ? title : ((source && !/^https?:\/\//i.test(source)) ? source : (summary || '투자 대가'));
                 quotes.push({ date, text: quoteText, author, order: i });
               } else if (category === '시황' || category === '종목 코멘트') {
-                const sourceLabel = source && !/^https?:\/\//i.test(source) ? source : 'Google Sheet 연동';
+                const cleanSourceNames = source.replace(/\(\s*https?:\/\/[^)]+\)/gi, '').replace(/https?:\/\/\S+/gi, '').split(/[|\n]+/).map(s => s.trim()).filter(Boolean);
+                const sourceLabel = cleanSourceNames.length ? cleanSourceNames.slice(0, 3).join(' · ') : 'Google Sheet 연동';
                 props.push({
                   key: `sheet-prop-${i}-${normDate(date)}`,
                   date, category, title, summary, detail, ticker, source, sourceLabel,
@@ -10325,6 +10355,20 @@
             }
           }
         } catch (e) {}
+
+        // One-time v3 live baseline: mark initial live sheet snapshot as read once so only future items light red dots
+        if (
+          readSeenStorage('seenBaselineReset_v3_20261229_live') !== '1' &&
+          (rowsIns.length > 1 || rowsIdeas.length > 1 || rowsVod.length > 1 || rowsFilings.length > 1)
+        ) {
+          if (typeof applySeenBaselineAllFeeds === 'function') applySeenBaselineAllFeeds();
+          writeSeenStorage('seenBaselineReset_v3_20261229_live', '1');
+          if (typeof renderInsights === 'function') renderInsights();
+          if (typeof renderFilings === 'function') renderFilings();
+          if (typeof renderVods === 'function') renderVods();
+          if (typeof renderIdeas === 'function') renderIdeas();
+          if (typeof updateUnreadDots === 'function') updateUnreadDots();
+        }
       }
 
       // Unread red-dot badges for 인사이트(뉴스·공시), VOD, 투자 제안
@@ -10346,7 +10390,9 @@
         'sheetSeenInit_ideas_v1',
         'ideasReleaseSeen_v1',
         'ideasTabReleaseSeen_v1',
-        'ideasAllReadReset_v2'
+        'ideasAllReadReset_v2',
+        'seenBaselineReset_v3_20261229',
+        'seenBaselineReset_v3_20261229_live'
       ]);
       const SEEN_IDB_NAME = 'lucas_asset_seen_v1';
       const SEEN_IDB_STORE = 'kv';
@@ -10418,7 +10464,7 @@
           try {
             const allKeys = Object.values(UNREAD_KEY_MAP)
               .concat(Object.values(SEEN_ITEMS_KEY_MAP))
-              .concat(['lastSeenTab_insights_v1', 'lastSeenTab_ideas_v1', 'sheetSeenInit_news_v1', 'sheetSeenInit_ideas_v1', 'ideasReleaseSeen_v1', 'ideasTabReleaseSeen_v1', 'ideasAllReadReset_v2']);
+              .concat(['lastSeenTab_insights_v1', 'lastSeenTab_ideas_v1', 'sheetSeenInit_news_v1', 'sheetSeenInit_ideas_v1', 'ideasReleaseSeen_v1', 'ideasTabReleaseSeen_v1', 'ideasAllReadReset_v2', 'seenBaselineReset_v3_20261229', 'seenBaselineReset_v3_20261229_live']);
             const tx = db.transaction(SEEN_IDB_STORE, 'readonly');
             const store = tx.objectStore(SEEN_IDB_STORE);
             let restored = false;
@@ -10691,27 +10737,36 @@
         }
       }
 
-      function initUnreadBaselines() {
-        if (readSeenStorage('ideasAllReadReset_v2') !== '1') {
-          const sig = getFeedSignature('ideas');
-          if (sig) {
-            writeSeenStorage(UNREAD_KEY_MAP.ideas, sig);
-            writeSeenStorage(IDEAS_TAB_SEEN_KEY, sig);
-          }
-          const allIdeaKeys = getFeedItemsForKey('ideas').map(it => getFeedItemKey('ideas', it)).filter(Boolean);
-          saveSeenItemKeys('ideas', new Set(allIdeaKeys));
-          writeSeenStorage('ideasAllReadReset_v2', '1');
+      function applySeenBaselineAllFeeds() {
+        Object.keys(SEEN_ITEMS_KEY_MAP).forEach(feedKey => {
+          const existing = loadSeenItemKeys(feedKey);
+          getFeedItemsForKey(feedKey).forEach(it => {
+            const k = getFeedItemKey(feedKey, it);
+            if (k) existing.add(k);
+          });
+          saveSeenItemKeys(feedKey, existing);
+          const sig = getFeedSignature(feedKey);
+          if (sig && UNREAD_KEY_MAP[feedKey]) writeSeenStorage(UNREAD_KEY_MAP[feedKey], sig);
+        });
+        const insSig = getInsightsTabSignature();
+        if (insSig && insSig !== '||') writeSeenStorage(INSIGHTS_TAB_SEEN_KEY, insSig);
+        const ideasSig = getFeedSignature('ideas');
+        if (ideasSig) writeSeenStorage(IDEAS_TAB_SEEN_KEY, ideasSig);
+        if (typeof IDEAS_RELEASE_ID === 'string') {
+          writeSeenStorage('ideasReleaseSeen_v1', IDEAS_RELEASE_ID);
+          writeSeenStorage('ideasTabReleaseSeen_v1', IDEAS_RELEASE_ID);
         }
-        const needsIdeasRelease = (typeof IDEAS_RELEASE_ID === 'string') && readSeenStorage('ideasReleaseSeen_v1') !== IDEAS_RELEASE_ID;
+      }
+
+      function initUnreadBaselines() {
+        if (readSeenStorage('seenBaselineReset_v3_20261229') !== '1') {
+          applySeenBaselineAllFeeds();
+          writeSeenStorage('seenBaselineReset_v3_20261229', '1');
+          writeSeenStorage('ideasAllReadReset_v2', '1');
+          return;
+        }
         Object.keys(UNREAD_KEY_MAP).forEach(feedKey => {
           const lsKey = UNREAD_KEY_MAP[feedKey];
-          if (feedKey === 'ideas' && needsIdeasRelease) {
-            // Keep the 6 brand-new 2026-12-28 evening stock comments UNREAD until the user opens 투자 제안
-            if (readSeenStorage(lsKey) === null || readSeenStorage(lsKey) !== getFeedSignature('ideas')) {
-              writeSeenStorage(lsKey, 'pending-' + IDEAS_RELEASE_ID);
-            }
-            return;
-          }
           if (readSeenStorage(lsKey) === null) {
             const sig = getFeedSignature(feedKey);
             if (sig) writeSeenStorage(lsKey, sig);
@@ -10719,19 +10774,6 @@
         });
         Object.keys(SEEN_ITEMS_KEY_MAP).forEach(feedKey => {
           const lsKey = SEEN_ITEMS_KEY_MAP[feedKey];
-          if (feedKey === 'ideas' && needsIdeasRelease) {
-            const items = getFeedItemsForKey('ideas');
-            const existing = loadSeenItemKeys('ideas');
-            items.forEach(it => {
-              const k = getFeedItemKey('ideas', it);
-              if (!k) return;
-              // Pre-mark only older non-evening items as seen; leave the 6 new 2026-12-28 evening comments UNREAD
-              const isNewEveComment = it.category === '종목 코멘트' && String(it.date || '').replace(/[^0-9]/g, '') === '20261228';
-              if (!isNewEveComment) existing.add(k);
-            });
-            saveSeenItemKeys('ideas', existing);
-            return;
-          }
           if (readSeenStorage(lsKey) === null) {
             const items = getFeedItemsForKey(feedKey);
             const initialKeys = items.map(it => getFeedItemKey(feedKey, it)).filter(Boolean);
@@ -14457,7 +14499,7 @@
         // Update nav highlight, header, and tab unread dots immediately so bottom tab responds instantaneously
         state.activeTab = toTab;
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === toTab));
-        if (toTab === 'ideas') markIdeasTabSeen();
+        if (toTab === 'ideas') { markIdeasTabSeen(); markFeedSeen('ideas'); }
         else if (toTab === 'vod') markFeedSeen('vod');
         else if (toTab === 'insights') markInsightsTabSeen();
         const hdrEl = document.getElementById('appHeader');
@@ -14487,6 +14529,7 @@
               markFeedSeen('vod');
             } else if (toTab === 'ideas') {
               markIdeasTabSeen();
+              markFeedSeen('ideas');
             } else if (toTab === 'home') {
               state.filterBroker = '전체';
               state.filterAsset = '전체';
